@@ -32,6 +32,30 @@ const corsHeaders = {
 /** Per-source cap, so one run can't blow up the table or the function timeout. */
 const PER_SOURCE_LIMIT = 40;
 
+// No listings are imported by default. API availability is not permission
+// to redistribute or gate listings behind sign-in. Enable only reviewed
+// sources in the deployment environment; never from a client request.
+const approvedSources = new Set(
+  (Deno.env.get("INGEST_APPROVED_SOURCES") ?? "")
+    .split(",")
+    .map((source) => source.trim().toLowerCase())
+    .filter(Boolean),
+);
+
+function validExternalUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+function validProviderId(value: unknown): string {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return typeof value === "string" ? value.trim() : "";
+}
+
 type JobType = "remote" | "hybrid" | "onsite";
 type EmploymentType = "full_time" | "part_time" | "contract" | "internship";
 
@@ -187,7 +211,7 @@ async function fetchRemotive(): Promise<NormalisedJob[]> {
     const description = stripHtml(String(raw.description ?? ""));
     return {
       source: "remotive",
-      external_id: String(raw.id),
+      external_id: validProviderId(raw.id),
       external_url: String(raw.url ?? ""),
       title: truncate(String(raw.title ?? "Untitled role"), 200),
       description: truncate(description || "No description provided.", 20000),
@@ -231,7 +255,7 @@ async function fetchArbeitnow(): Promise<NormalisedJob[]> {
 
     return {
       source: "arbeitnow",
-      external_id: String(raw.slug),
+      external_id: validProviderId(raw.slug),
       external_url: String(raw.url ?? ""),
       title: truncate(String(raw.title ?? "Untitled role"), 200),
       description: truncate(description || "No description provided.", 20000),
@@ -278,7 +302,7 @@ async function fetchJobicy(): Promise<NormalisedJob[]> {
 
     return {
       source: "jobicy",
-      external_id: String(raw.id),
+      external_id: validProviderId(raw.id),
       external_url: String(raw.url ?? ""),
       title: truncate(String(raw.jobTitle ?? "Untitled role"), 200),
       description: truncate(description || "No description provided.", 20000),
@@ -309,7 +333,7 @@ async function fetchJobicy(): Promise<NormalisedJob[]> {
 async function fetchAdzuna(country = "sg"): Promise<NormalisedJob[]> {
   const appId = Deno.env.get("ADZUNA_APP_ID");
   const appKey = Deno.env.get("ADZUNA_APP_KEY");
-  if (!appId || !appKey) return [];
+  if (!appId || !appKey) throw new Error("Adzuna credentials unavailable");
 
   const url =
     `https://api.adzuna.com/v1/api/jobs/${country}/search/1` +
@@ -329,7 +353,7 @@ async function fetchAdzuna(country = "sg"): Promise<NormalisedJob[]> {
 
     return {
       source: "adzuna",
-      external_id: String(raw.id),
+      external_id: validProviderId(raw.id),
       external_url: String(raw.redirect_url ?? ""),
       title: truncate(stripHtml(title), 200),
       description: truncate(description || "No description provided.", 20000),
@@ -383,6 +407,8 @@ serve(async (req: Request) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
 
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
   if (!authorise(req)) {
     return json(
       {
@@ -422,16 +448,25 @@ serve(async (req: Request) => {
 
   const report: Record<
     string,
-    { fetched: number; written: number; error?: string }
+    { fetched: number; written: number; skipped?: string; error?: string }
   > = {};
 
   // Sequential on purpose: one slow provider shouldn't be able to starve the
   // others of the function's time budget, and the order is meaningful.
   for (const adapter of adapters) {
+    if (!approvedSources.has(adapter.name)) {
+      report[adapter.name] = { fetched: 0, written: 0, skipped: "Source not approved" };
+      continue;
+    }
     try {
-      const jobs = (await adapter.run()).filter(
-        (job) => job.external_id && job.external_url && job.title,
+      // PostgreSQL rejects a single upsert batch that would update the same
+      // row twice. Validate the required fields, then deduplicate per source.
+      const valid = (await adapter.run()).filter(
+        (job) => job.external_id && validExternalUrl(job.external_url) &&
+          job.title.trim().length >= 2 &&
+          (job.salary_min == null || job.salary_max == null || job.salary_max >= job.salary_min),
       );
+      const jobs = [...new Map(valid.map((job) => [job.external_id, job])).values()];
 
       if (jobs.length === 0) {
         report[adapter.name] = { fetched: 0, written: 0 };
@@ -464,13 +499,22 @@ serve(async (req: Request) => {
     }
   }
 
-  // Retire listings we haven't seen in a while.
+  // Do not retire listings when any source is disabled or failing. The
+  // existing global cleanup cannot distinguish provider outages from expiry.
+  // Source-specific expiry checks are a separate follow-up.
   let closed = 0;
-  try {
-    const { data } = await supabase.rpc("close_stale_external_jobs");
-    closed = typeof data === "number" ? data : 0;
-  } catch {
-    // Non-fatal — ingestion still succeeded.
+  let cleanupError: string | undefined;
+  if (adapters.every(({ name }) => {
+    const result = report[name];
+    return result && !result.error && !result.skipped && result.written > 0;
+  })) {
+    try {
+      const { data, error } = await supabase.rpc("close_stale_external_jobs");
+      if (error) throw error;
+      closed = typeof data === "number" ? data : 0;
+    } catch (error) {
+      cleanupError = String(error).slice(0, 200);
+    }
   }
 
   const written = Object.values(report).reduce(
@@ -478,14 +522,16 @@ serve(async (req: Request) => {
     0,
   );
 
+  const ok = !cleanupError && !Object.values(report).some((entry) => entry.error);
   return json({
-    ok: true,
+    ok,
     ran_at: new Date().toISOString(),
     total_written: written,
     closed_stale: closed,
     sources: report,
+    cleanup_error: cleanupError,
     note: Deno.env.get("ADZUNA_APP_ID")
       ? undefined
-      : "Adzuna skipped — set ADZUNA_APP_ID and ADZUNA_APP_KEY for Singapore listings.",
-  });
+      : "Adzuna credentials unavailable; verify source rights and country coverage before enabling.",
+  }, ok ? 200 : 502);
 });

@@ -1,0 +1,53 @@
+name: Database migration smoke test
+on:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/database-smoke.yml'
+  push:
+    branches: ['phase1-foundation']
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/database-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Initialize disposable Supabase project
+        run: |
+          supabase init
+          # schema.sql is applied manually after startup, so the existing
+          # seed.sql must not run before the tables have been created.
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          p = Path("supabase/config.toml")
+          s = p.read_text()
+          section = s.index("[db.seed]")
+          tail = s[section:]
+          if "enabled = true" not in tail.split("[", 2)[1]:
+              raise SystemExit("Unexpected Supabase seed config")
+          p.write_text(s[:section] + tail.replace("enabled = true", "enabled = false", 1))
+          PYTHON
+      - name: Start local Supabase
+        run: supabase start
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Apply schema and repeat upgrade
+        env:
+          PGCONNECT_TIMEOUT: 15
+        run: |
+          db="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/schema.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v2.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v2.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/upgrade-v2-smoke.sql
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup

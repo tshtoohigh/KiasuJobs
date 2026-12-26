@@ -7,8 +7,7 @@ Two functions power the parts of KiasuJobs that need a server:
 | `ingest-jobs`  | Pulls real job openings from public job APIs on a schedule | Optional (Adzuna)     |
 | `parse-resume` | Reads a resume and extracts match keywords                 | Optional (OpenRouter) |
 
-Both degrade gracefully. Without keys you still get real jobs from three sources
-and keyword matching via dictionary lookup.
+Resume matching can use dictionary lookup without an AI key. External ingestion is disabled by default and requires explicit source approval.
 
 ## Prerequisites
 
@@ -28,7 +27,12 @@ In the Supabase SQL Editor, run in this order:
 2. `upgrade-v2.sql` — external job columns, AI fields, match scoring
 3. `seed.sql` — demo employers and jobs (optional)
 
-`upgrade-v2.sql` is idempotent, so re-running it is harmless.
+The upgrade is transactional and rerunnable on the canonical v1/v2 schema.
+Back up existing data and test on staging first. It will abort if existing rows
+violate the source ownership constraints or if unexpected dependencies block
+the RPC replacement. Do not use CASCADE to bypass dependency checks.
+See [tests/upgrade-v2-smoke.sql](tests/upgrade-v2-smoke.sql) for the regression checks.
+Demo seed data is for disposable local/staging databases only.
 
 ---
 
@@ -73,6 +77,14 @@ user. Authorisation is the `INGEST_SECRET` header instead.
 
 ### Sources
 
+All adapters are disabled unless explicitly approved in the server environment.
+Before enabling any source, verify redistribution and sign-in restrictions,
+attribution, Singapore coverage, age-appropriate listing moderation, and retention
+requirements. A publicly available API does not imply permission to republish.
+Set `INGEST_APPROVED_SOURCES` to a comma-separated list of approved provider IDs;
+leave it unset for the initial beta until these checks are complete.
+
+
 | Source    | Key  | What you get                 |
 | --------- | ---- | ---------------------------- |
 | Remotive  | none | Remote tech roles            |
@@ -80,13 +92,13 @@ user. Authorisation is the `INGEST_SECRET` header instead.
 | Jobicy    | none | Remote, with regions         |
 | Adzuna    | free | **Real Singapore listings**  |
 
-For Singapore jobs, get free credentials at
+To investigate Singapore API coverage and permitted usage, start at
 [developer.adzuna.com](https://developer.adzuna.com/):
 
 ```bash
 supabase secrets set ADZUNA_APP_ID=your-app-id
 supabase secrets set ADZUNA_APP_KEY=your-app-key
-supabase secrets set ADZUNA_COUNTRY=sg
+supabase secrets set ADZUNA_COUNTRY=sg # only after confirming supported coverage
 ```
 
 ### Run it once by hand
@@ -138,7 +150,7 @@ An ingested posting has no employer account behind it, so:
   there's no in-app employer to receive an application
 - The details modal's primary action is **Apply on site**, a real link to the
   company's own form
-- Listings not seen for 45 days are auto-closed by `close_stale_external_jobs()`
+- The existing 45-day global cleanup runs only when all adapters successfully import; provider-specific expiry verification is a follow-up
 
 Jobs posted by employers inside the app are unaffected and still work end to end.
 

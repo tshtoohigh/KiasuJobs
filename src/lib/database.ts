@@ -55,12 +55,14 @@ export interface Database {
         Row: JobPosting;
         Insert: Omit<
           JobPosting,
-          "id" | Timestamps | "published_at" | "salary_currency"
+          "id" | Timestamps | "published_at" | "salary_currency" | "source" |
+          "external_id" | "external_url" | "company_name" | "company_logo_url"
         > &
           Partial<
             Pick<
               JobPosting,
-              "id" | Timestamps | "published_at" | "salary_currency"
+              "id" | Timestamps | "published_at" | "salary_currency" | "source" |
+          "external_id" | "external_url" | "company_name" | "company_logo_url"
             >
           >;
         Update: Partial<JobPosting>;

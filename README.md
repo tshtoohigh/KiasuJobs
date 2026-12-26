@@ -83,8 +83,12 @@ supabase functions deploy ingest-jobs --no-verify-jwt
 supabase secrets set INGEST_SECRET=$(openssl rand -hex 24)
 ```
 
-Then run `supabase/cron.sql` (after putting your secret in it) and new jobs land every 6 hours with
-nothing for you to do.
+Imports are disabled by default. Do not enable a provider until its redistribution,
+attribution, eligibility/moderation, data-retention and login-gating requirements
+have been reviewed. Set the server-only `INGEST_APPROVED_SOURCES` allowlist only
+after approval, and use a staging database first. See [DEPLOY.md](supabase/DEPLOY.md).
+Existing global expiry cleanup is skipped unless all sources successfully import;
+source-specific expiry checks still need implementation.
 
 > **Why not LinkedIn or Indeed?** Both forbid scraping in their terms, actively block it, and
 > Indeed shut down its public API. A scraper would break within days and expose you to legal risk.
