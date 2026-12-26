@@ -22,19 +22,7 @@ jobs:
           version: latest
       - name: Initialize disposable Supabase project
         run: |
-          supabase init
-          # schema.sql is applied manually after startup, so the existing
-          # seed.sql must not run before the tables have been created.
-          python3 - <<'PYTHON'
-          from pathlib import Path
-          p = Path("supabase/config.toml")
-          s = p.read_text()
-          section = s.index("[db.seed]")
-          tail = s[section:]
-          if "enabled = true" not in tail.split("[", 2)[1]:
-              raise SystemExit("Unexpected Supabase seed config")
-          p.write_text(s[:section] + tail.replace("enabled = true", "enabled = false", 1))
-          PYTHON
+          # Keep the dev seed out of the startup path: it depends on the\n          # application schema which is deliberately applied by psql later.\n          mv supabase/seed.sql "$RUNNER_TEMP/kiasujobs-seed.sql"\n          supabase init
       - name: Start local Supabase
         run: supabase start
       - name: Install PostgreSQL client
