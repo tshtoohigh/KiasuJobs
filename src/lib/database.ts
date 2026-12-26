@@ -14,6 +14,8 @@ import type {
   JobFeedItem,
   JobPosting,
   JobSwipe,
+  SavedExternalJob,
+  SavedExternalJobDetail,
   SeekerApplicationDetail,
   SeekerProfile,
 } from "./models";
@@ -75,6 +77,12 @@ export interface Database {
         Update: Partial<Application>;
         Relationships: [];
       };
+      saved_external_jobs: {
+        Row: SavedExternalJob;
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       job_swipes: {
         Row: JobSwipe;
         Insert: Pick<JobSwipe, "seeker_id" | "job_id" | "direction"> &
@@ -84,6 +92,10 @@ export interface Database {
       };
     };
     Views: {
+      saved_external_job_details: {
+        Row: SavedExternalJobDetail;
+        Relationships: [];
+      };
       seeker_application_details: {
         Row: SeekerApplicationDetail;
         Relationships: [];
@@ -101,6 +113,14 @@ export interface Database {
       apply_to_job: {
         Args: { p_job_id: string; p_cover_note?: string | null };
         Returns: Application;
+      };
+      save_external_job: {
+        Args: { p_job_id: string };
+        Returns: SavedExternalJob;
+      };
+      set_external_application_reported: {
+        Args: { p_job_id: string; p_applied: boolean };
+        Returns: SavedExternalJob;
       };
       close_stale_external_jobs: {
         Args: Record<string, never>;

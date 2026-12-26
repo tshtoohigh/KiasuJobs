@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import type { SwipeDirection } from "@/lib/types";
 
@@ -33,10 +33,15 @@ interface Options {
   enabled: boolean;
   onSwiped: (direction: SwipeDirection) => void;
   onTap: () => void;
+  beforeSwipe?: (direction: SwipeDirection) => boolean;
 }
 
-export function useSwipeCard({ enabled, onSwiped, onTap }: Options) {
+export function useSwipeCard({ enabled, onSwiped, onTap, beforeSwipe }: Options) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const timer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (timer.current != null) window.clearTimeout(timer.current);
+  }, []);
 
   const drag = useRef({
     active: false,
@@ -71,7 +76,13 @@ export function useSwipeCard({ enabled, onSwiped, onTap }: Options) {
   const flyOut = useCallback(
     (direction: SwipeDirection) => {
       const el = ref.current;
-      if (!el || drag.current.settled) return;
+      if (!el || !enabled || drag.current.settled) return;
+      if (beforeSwipe && !beforeSwipe(direction)) {
+        drag.current.dx = 0;
+        drag.current.dy = 0;
+        paint(0, 0, SPRING_BACK_MS);
+        return;
+      }
       drag.current.settled = true;
 
       const width = el.offsetWidth || window.innerWidth;
@@ -81,9 +92,9 @@ export function useSwipeCard({ enabled, onSwiped, onTap }: Options) {
 
       // The card unmounts when the queue shifts, so this only has to outlast
       // the animation.
-      window.setTimeout(() => onSwiped(direction), FLY_OUT_MS);
+      timer.current = window.setTimeout(() => onSwiped(direction), FLY_OUT_MS);
     },
-    [onSwiped, paint],
+    [beforeSwipe, enabled, onSwiped, paint],
   );
 
   const onPointerDown = useCallback(
@@ -165,7 +176,15 @@ export function useSwipeCard({ enabled, onSwiped, onTap }: Options) {
       onPointerDown,
       onPointerMove,
       onPointerUp: endDrag,
-      onPointerCancel: endDrag,
+      onPointerCancel: (event: React.PointerEvent<HTMLDivElement>) => {
+        if (drag.current.settled) return;
+        drag.current.active = false;
+        drag.current.dx = 0;
+        drag.current.dy = 0;
+        if (ref.current?.hasPointerCapture(event.pointerId))
+          ref.current.releasePointerCapture(event.pointerId);
+        paint(0, 0, SPRING_BACK_MS);
+      },
     },
     /** For the Skip / Apply buttons — same fly-out and callback path. */
     flyOut,

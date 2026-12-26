@@ -1,4 +1,3 @@
-import { ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { Page } from "@/components/layout/AppShell";
@@ -24,6 +23,10 @@ import { useAuth } from "@/stores/useAuth";
 
 export function Applications() {
   const userId = useAuth((state) => state.session?.user?.id);
+  return userId ? <ApplicationsList key={userId} userId={userId} /> : <Spinner />;
+}
+
+function ApplicationsList({ userId }: { userId: string }) {
 
   const [applications, setApplications] = useState<SeekerApplicationDetail[]>(
     [],
@@ -65,7 +68,7 @@ export function Applications() {
       {applications.length === 0 ? (
         <EmptyState
           title="No applications yet"
-          message="Head to Discover and swipe right on a role you want. It lands here instantly."
+          message="Head to Discover and swipe right on a role you want. Confirm an internal application to see it here. External jobs are in Saved jobs."
         />
       ) : (
         <ul className="flex flex-col gap-3">
@@ -114,19 +117,9 @@ function ApplicationRow({
         Applied {formatRelativeTime(application.created_at)}
       </p>
 
-      {application.is_external && application.external_url ? (
-        // Ingested jobs are completed on the company's own site, so the tracker
-        // has to keep the link — this is the only way back to it.
-        <a
-          href={application.external_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-accent hover:underline"
-        >
-          Open the listing
-          <ExternalLink className="h-3 w-3" />
-        </a>
-      ) : null}
+      {application.job_status !== "published" && (
+        <p className="mt-2 text-xs text-muted">Listing no longer active · application history retained</p>
+      )}
 
       <ProgressTrail application={application} />
     </article>

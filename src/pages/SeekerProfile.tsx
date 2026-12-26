@@ -59,8 +59,8 @@ export function SeekerProfile() {
   /** Resume analysis changes ranking, so the deck has to be rebuilt too. */
   const onResumeChanged = useCallback(async () => {
     await load();
-    await reloadDeck(true);
-  }, [load, reloadDeck]);
+    if (userId && useAuth.getState().session?.user.id === userId) await reloadDeck(true, userId);
+  }, [load, reloadDeck, userId]);
 
   const save = async () => {
     if (!userId) return;
@@ -78,7 +78,7 @@ export function SeekerProfile() {
       });
 
       // Preferences feed get_job_feed, so the deck has to be rebuilt.
-      await reloadDeck(true);
+      if (userId && useAuth.getState().session?.user.id === userId) await reloadDeck(true, userId);
       showToast("Preferences saved — your deck has been refreshed.", "success");
     } catch (caught) {
       setError(describeSupabaseError(caught, "Could not save your changes."));

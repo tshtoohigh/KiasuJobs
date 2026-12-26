@@ -9,6 +9,8 @@ import {
   setUserRole,
 } from "@/services/profiles";
 import type { AppUser, UserRole } from "@/lib/types";
+import { useJobQueue } from "./useJobQueue";
+import { useToast } from "./useToast";
 
 /**
  * Where the app should be, given the current auth state. `App.tsx` reads this
@@ -62,9 +64,9 @@ export const useAuth = create<AuthState>((set, get) => ({
           session.user.email ?? "",
           fullName,
         );
-        set({ appUser: row });
+        if (get().session?.user.id === session.user.id) set({ appUser: row });
       } catch {
-        set({ appUser: null });
+        if (get().session?.user.id === session.user.id) set({ appUser: null });
       }
     };
 
@@ -81,6 +83,11 @@ export const useAuth = create<AuthState>((set, get) => ({
     })();
 
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (get().session?.user.id !== session?.user.id) {
+        useJobQueue.getState().reset();
+        useToast.getState().dismiss();
+        set({ appUser: null });
+      }
       set({ session });
       // Not awaited: the listener must stay synchronous.
       void loadUser(session);
@@ -140,7 +147,10 @@ export const useAuth = create<AuthState>((set, get) => ({
   },
 
   signOut: async () => {
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+    useJobQueue.getState().reset();
+    useToast.getState().dismiss();
     set({ session: null, appUser: null });
   },
 }));

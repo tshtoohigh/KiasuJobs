@@ -116,6 +116,26 @@ export interface Application {
   updated_at: string;
 }
 
+/** A private bookmark, never an employer-confirmed application. */
+export interface SavedExternalJob {
+  seeker_id: string;
+  job_id: string;
+  created_at: string;
+  self_reported_applied_at: string | null;
+}
+
+export interface SavedExternalJobDetail extends SavedExternalJob {
+  job_title: string;
+  company_name: string | null;
+  company_logo_url: string | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string;
+  job_status: JobStatus;
+  source: string;
+  external_url: string | null;
+}
+
 export interface JobSwipe {
   id: string;
   seeker_id: string;

@@ -53,3 +53,35 @@ applied schema changes.
 3. Authentication/config and production readiness: account state isolation,
    environment variables, demo-only controls, recovery, reproducible builds.
 4. Expand test coverage for role separation and the real end-to-end flow.
+
+
+## Phase 1.2 — application integrity and consent
+
+- Separate provider bookmarks into `saved_external_jobs` with its own private RLS.
+  A migration converts existing false external application rows into saves with
+  unconfirmed status; the original saved timestamp is kept, but unnecessary
+  resume references and misleading application statuses are removed.
+- Use a validated, tightly scoped database RPC for genuine applications.
+  It checks authenticated seeker identity and published direct postings;
+  conflict retries return the original row without changing the note, resume
+  snapshot or employer status. Restrict direct client writes and status updates.
+- Save external jobs with a dedicated RPC. An external submission can be
+  self-reported, never inferred or represented as employer-confirmed.
+- Keep closed listings visible to their own applicants/bookmarkers and prevent
+  client-side hard deletion that would erase application history.
+- Require explicit confirmation before sharing a candidate profile/resume.
+  Optimistic motion is separate from server-confirmed success. Each decision
+  is scoped to the exact account, job and deck generation; retries restore the
+  same card, and switching accounts invalidates pending UI responses.
+- Added a separate Saved jobs screen and migration/integrity regression tests,
+  including cross-account privacy, closed job history and idempotent retries.
+- Previous CI failed during implicit seed before the schema existed. The workflow
+  now installs schema as a startup migration, uses a harmless CI seed, then runs
+  the upgrade and smoke tests. A web production-build check also runs.
+- No production database or deployment changed. Runtime validation depends on CI.
+- Next: narrow resume file access to the exact snapshot, minimise stored resume
+  text, then production auth/config and moderation readiness.
+
+Interview talking point: an optimistic UI can feel responsive without calling
+an uncertain server write a success. The backend is the source of truth and
+idempotency lets the same operation be retried safely after network failure.

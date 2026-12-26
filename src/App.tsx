@@ -1,4 +1,4 @@
-import { Briefcase, ListChecks, Plus, User } from "lucide-react";
+import { Bookmark, Briefcase, ListChecks, Plus, User } from "lucide-react";
 import { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
@@ -18,6 +18,7 @@ import { OnboardEmployer } from "@/pages/OnboardEmployer";
 import { OnboardSeeker } from "@/pages/OnboardSeeker";
 import { Postings } from "@/pages/Postings";
 import { RoleSelect } from "@/pages/RoleSelect";
+import { SavedJobs } from "@/pages/SavedJobs";
 import { SeekerProfile } from "@/pages/SeekerProfile";
 import { SetupNotice } from "@/pages/SetupNotice";
 
@@ -28,6 +29,7 @@ const SEEKER_NAV: NavItem[] = [
     label: "Applications",
     icon: <ListChecks className="h-5 w-5" />,
   },
+  { to: "/saved", label: "Saved", icon: <Bookmark className="h-5 w-5" /> },
   { to: "/profile", label: "Profile", icon: <User className="h-5 w-5" /> },
 ];
 
@@ -122,6 +124,7 @@ export function App() {
           <Routes>
             <Route path="/" element={<Discover />} />
             <Route path="/applications" element={<Applications />} />
+            <Route path="/saved" element={<SavedJobs />} />
             <Route path="/profile" element={<SeekerProfile />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

@@ -25,7 +25,13 @@ In the Supabase SQL Editor, run in this order:
 
 1. `schema.sql` — tables, RLS, storage, functions (skip if already done)
 2. `upgrade-v2.sql` — external job columns, AI fields, match scoring
-3. `seed.sql` — demo employers and jobs (optional)
+3. `upgrade-v3-applications.sql` — saved external jobs, validated application RPCs and retained closed-job history
+4. `seed.sql` — disposable local/staging demo employers and jobs only (optional)
+
+On upgrade, legacy external application rows are converted to private saved jobs before removal.
+They are not marked applied: the old system could not verify an external submission. Back up first.
+Apply all migrations in order before deploying the matching frontend. Do not roll the database
+back to v2 while serving the v3 client.
 
 The upgrade is transactional and rerunnable on the canonical v1/v2 schema.
 Back up existing data and test on staging first. It will abort if existing rows
@@ -146,10 +152,9 @@ An ingested posting has no employer account behind it, so:
 
 - `employer_id` is `null` and `source` is the provider id
 - The card shows a **via Remotive** style label
-- Swiping right saves it to the seeker's tracker and surfaces the original link —
-  there's no in-app employer to receive an application
-- The details modal's primary action is **Apply on site**, a real link to the
-  company's own form
+- Swiping right creates a private bookmark in Saved jobs, not a row in applications
+- Saved jobs shows the original listing link and supports explicit self-reported application status
+- The employer never receives a resume or application from a save
 - The existing 45-day global cleanup runs only when all adapters successfully import; provider-specific expiry verification is a follow-up
 
 Jobs posted by employers inside the app are unaffected and still work end to end.

@@ -1,7 +1,6 @@
 # KiasuJobs
 
-Swipe-to-apply job hunting. One job per card — swipe right and your saved resume goes to the
-employer, swipe left and you never see that role again.
+Swipe-based job discovery. One job per card — swipe right to save an external listing or confirm a direct application. Swipe left to skip.
 
 Built the same way as RS Finance: a **Vite + React web app** that runs in your browser, wrapped with
 **Capacitor** when you want an Android APK.
@@ -31,12 +30,12 @@ You'll see a setup screen until you connect a database. That's the next step.
 2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql`, click **Run**.
 3. New query → paste `supabase/upgrade-v2.sql` → **Run**. This adds real-job ingestion support,
    the resume AI fields, and match scoring.
-4. New query → paste `supabase/seed.sql` → **Run**. Creates 3 demo employers, 12 live jobs and a
-   test seeker, so the deck isn't empty.
-5. Go to **Settings → API** and copy:
+4. New query → paste `supabase/upgrade-v3-applications.sql` → **Run** after backing up and testing on staging. Separates private saves from internal applications.
+5. For disposable local/staging databases only, run `supabase/seed.sql`. Never use the shared demo passwords in production.
+6. Go to **Settings → API** and copy:
    - **Project URL**
    - **anon public** key
-6. Paste both into the top of `src/lib/supabase.ts`, replacing the placeholders.
+7. Paste both into the top of `src/lib/supabase.ts`, replacing the placeholders.
 
 Save the file. Vite hot-reloads and the setup screen disappears.
 
@@ -95,9 +94,7 @@ source-specific expiry checks still need implementation.
 > The four sources above publish APIs meant for exactly this.
 
 Ingested jobs have no employer account, so they behave slightly differently: the card is labelled
-**via Remotive** (etc.), and swiping right saves it to your tracker plus surfaces the original link,
-because there's no in-app employer to receive an application. The details modal's primary action is
-**Apply on site**. Listings unseen for 45 days close automatically.
+**via provider** and swiping right creates a private bookmark in Saved jobs. The original listing link is there; the seeker may explicitly mark the external application as self-reported. No resume or employer application is created. Existing global expiry cleanup is conditional; source-specific expiry checks are a follow-up.
 
 ## Resume AI
 
@@ -163,7 +160,7 @@ a `setState` per `pointermove` would re-render the card ~60 times a second and v
 finger. The APPLY/SKIP stamps fade in via CSS custom properties (`--apply-op`, `--skip-op`) written
 by the same code, for the same reason.
 
-Keyboard works too: **←** skips, **→** applies.
+Keyboard works too: **←** skips, **→** saves an external job or asks for confirmation before an internal application.
 
 **Pre-fetching** — `src/stores/useJobQueue.ts`
 
@@ -173,12 +170,13 @@ screen. Only the very first load shows a spinner.
 
 **Optimistic apply** — `commitSwipe` in the same file
 
-The card is removed and "Applied to …" shows immediately; the write happens afterwards. If it fails,
-the card returns to the **front** of the queue so you see what didn't send. An "already applied"
-error is treated as success, since the end state the user wanted is the end state on the server.
+The card animates out immediately, but success is shown only after the server confirms its write.
+If it fails, the card returns to the front of the queue for retry. Pending decisions are serialized,
+and stale callbacks are checked against the account, deck generation and job ID.
 
-`apply_to_job` writes the application and the swipe record in one statement, so a dropped connection
-can't leave a skipped card with no application behind it. It's idempotent per `(job, seeker)`.
+`apply_to_job` and `save_external_job` write their own distinct record and swipe atomically.
+Retries preserve the original submission or bookmark. Closed listings stay in the relevant
+user's history. A direct application requires explicit confirmation.
 
 ---
 

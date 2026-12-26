@@ -1,4 +1,4 @@
-import { Check, ChevronUp, X } from "lucide-react";
+import { Bookmark, Check, ChevronUp, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { cn } from "@/lib/cn";
@@ -15,6 +15,10 @@ const VISIBLE_CARDS = 3;
 export function SwipeDeck({ seekerId }: { seekerId: string }) {
   const queue = useJobQueue((state) => state.queue);
   const isLoading = useJobQueue((state) => state.isLoading);
+  const generation = useJobQueue((state) => state.generation);
+  const activeSeekerId = useJobQueue((state) => state.seekerId);
+  const isCommitting = useJobQueue((state) => state.isCommitting);
+  const busy = isLoading || isCommitting || activeSeekerId !== seekerId;
   const error = useJobQueue((state) => state.error);
   const exhausted = useJobQueue((state) => state.exhausted);
   const initialise = useJobQueue((state) => state.initialise);
@@ -24,8 +28,8 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
   const [detailsJob, setDetailsJob] = useState<JobFeedItem | null>(null);
 
   useEffect(() => {
-    void initialise();
-  }, [initialise]);
+    void initialise(false, seekerId);
+  }, [initialise, seekerId]);
 
   /**
    * Runs when a card finishes flying off screen. Clearing the command in the
@@ -33,21 +37,23 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
    * otherwise inherit the old command and fly straight off too.
    */
   const handleSwiped = useCallback(
-    (direction: SwipeDirection) => {
+    (direction: SwipeDirection, jobId: string) => {
       setCommand(null);
-      commitSwipe(direction, seekerId);
+      commitSwipe(direction, seekerId, jobId, generation);
     },
-    [commitSwipe, seekerId],
+    [commitSwipe, seekerId, generation],
   );
 
+  const topJobId = queue[0]?.id;
   const triggerSwipe = useCallback((direction: SwipeDirection) => {
-    setCommand({ direction, nonce: Date.now() });
-  }, []);
+    if (busy || !topJobId) return;
+    setCommand({ direction, nonce: Date.now(), jobId: topJobId, generation });
+  }, [busy, topJobId, generation]);
 
   // Keyboard support: genuinely useful on desktop, and free accessibility.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (detailsJob) return; // the modal owns the keyboard while it's open
+      if (detailsJob || event.repeat || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return; // the modal owns the keyboard while it's open
       if (event.key === "ArrowLeft") triggerSwipe("left");
       if (event.key === "ArrowRight") triggerSwipe("right");
     };
@@ -55,13 +61,13 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [detailsJob, triggerSwipe]);
 
-  if (isLoading && queue.length === 0)
+  if (activeSeekerId !== seekerId || ((isLoading || isCommitting) && queue.length === 0))
     return <Spinner label="Finding jobs for you…" />;
 
   if (error && queue.length === 0) {
     return (
       <div className="p-5">
-        <ErrorNotice message={error} onRetry={() => void initialise(true)} />
+        <ErrorNotice message={error} onRetry={() => void initialise(true, seekerId)} />
       </div>
     );
   }
@@ -76,7 +82,7 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
             : "Nothing matches your preferences right now. Try widening them in your profile."
         }
         actionLabel="Refresh"
-        onAction={() => void initialise(true)}
+        onAction={() => void initialise(true, seekerId)}
       />
     );
   }
@@ -88,12 +94,13 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
       <div className="relative mx-auto w-full max-w-md flex-1 px-4">
         {visible.map((job, index) => (
           <SwipeCard
-            key={job.id}
+            key={`${job.id}:${generation}`}
             job={job}
-            isTop={index === 0}
+            isTop={index === 0 && !busy}
             depth={index}
-            command={index === 0 ? command : null}
-            onSwiped={handleSwiped}
+            command={index === 0 && command?.jobId === job.id && command.generation === generation ? command : null}
+            onSwiped={(direction) => handleSwiped(direction, job.id)}
+            onCancel={() => setCommand(null)}
             onTap={() => setDetailsJob(job)}
           />
         ))}
@@ -102,6 +109,7 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
       <div className="flex items-start justify-center gap-8 py-5">
         <ControlButton
           label="Skip"
+          disabled={busy}
           tone="skip"
           onClick={() => triggerSwipe("left")}
           ariaLabel="Skip this job"
@@ -111,6 +119,7 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
 
         <ControlButton
           label="Details"
+          disabled={busy}
           tone="neutral"
           onClick={() => setDetailsJob(queue[0] ?? null)}
           ariaLabel="Show the full job description"
@@ -119,17 +128,19 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
         </ControlButton>
 
         <ControlButton
-          label="Apply"
+          label={queue[0]?.is_external ? "Save" : "Apply"}
+          disabled={busy}
           tone="apply"
           onClick={() => triggerSwipe("right")}
-          ariaLabel="Apply to this job"
+          ariaLabel={queue[0]?.is_external ? "Save this external job" : "Apply to this job"}
         >
-          <Check className="h-6 w-6" />
+          {queue[0]?.is_external ? <Bookmark className="h-6 w-6" /> : <Check className="h-6 w-6" />}
         </ControlButton>
       </div>
 
+      {isCommitting && <p role="status" className="text-center text-xs text-muted">Saving your decision…</p>}
       <JobDetailsModal
-        job={detailsJob}
+        job={detailsJob?.id === topJobId && !busy ? detailsJob : null}
         onClose={() => setDetailsJob(null)}
         onApply={() => {
           setDetailsJob(null);
@@ -150,11 +161,13 @@ function ControlButton({
   onClick,
   ariaLabel,
   children,
+  disabled,
 }: {
   label: string;
   tone: "skip" | "apply" | "neutral";
   onClick: () => void;
   ariaLabel: string;
+  disabled?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -162,9 +175,10 @@ function ControlButton({
       <button
         type="button"
         onClick={onClick}
+        disabled={disabled}
         aria-label={ariaLabel}
         className={cn(
-          "flex items-center justify-center rounded-full bg-card transition active:scale-95",
+          "flex items-center justify-center rounded-full bg-card transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50",
           tone === "neutral"
             ? "h-12 w-12 border border-border text-muted hover:text-white"
             : "h-16 w-16 border-2",

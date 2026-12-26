@@ -3,14 +3,16 @@ on:
   pull_request:
     paths:
       - 'supabase/**'
+      - 'src/**'
+      - 'package.json'
       - '.github/workflows/database-smoke.yml'
   push:
     branches: ['phase1-foundation']
-    paths:
-      - 'supabase/**'
-      - '.github/workflows/database-smoke.yml'
 permissions:
   contents: read
+concurrency:
+  group: foundation-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   migration:
     runs-on: ubuntu-latest
@@ -22,20 +24,36 @@ jobs:
           version: latest
       - name: Initialize disposable Supabase project
         run: |
-          # Keep the dev seed out of the startup path: it depends on the\n          # application schema which is deliberately applied by psql later.\n          mv supabase/seed.sql "$RUNNER_TEMP/kiasujobs-seed.sql"\n          supabase init
+          supabase init
+          mkdir -p supabase/migrations
+          cp supabase/schema.sql supabase/migrations/20261226000001_schema.sql
+          printf '%s\n' '-- CI uses dedicated test fixtures after startup' > supabase/seed.sql
       - name: Start local Supabase
         run: supabase start
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
-      - name: Apply schema and repeat upgrade
+      - name: Apply v2 and v3 upgrades and regression tests
         env:
           PGCONNECT_TIMEOUT: 15
         run: |
           db="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
-          psql "$db" -v ON_ERROR_STOP=1 -f supabase/schema.sql
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v2.sql
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v2.sql
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/upgrade-v2-smoke.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/legacy-external-fixture.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v3-applications.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v3-applications.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/application-integrity.sql
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
+  web-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build

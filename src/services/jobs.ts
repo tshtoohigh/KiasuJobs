@@ -6,6 +6,7 @@ import type {
   JobPosting,
   JobPostingWithStats,
   JobStatus,
+  SavedExternalJob,
 } from "@/lib/types";
 
 /**
@@ -45,13 +46,21 @@ export async function applyToJob(
   return data;
 }
 
+/** External jobs are bookmarks. No applicant or resume is sent. */
+export async function saveExternalJob(jobId: string): Promise<SavedExternalJob> {
+  const { data, error } = await supabase.rpc("save_external_job", { p_job_id: jobId });
+  if (error) throw error;
+  if (!data) throw new Error("The server did not confirm the save.");
+  return data;
+}
+
 /** Left-swipe. Recorded so the card never resurfaces in the feed. */
 export async function skipJob(seekerId: string, jobId: string): Promise<void> {
   const { error } = await supabase
     .from("job_swipes")
     .upsert(
       { seeker_id: seekerId, job_id: jobId, direction: "left" },
-      { onConflict: "seeker_id,job_id" },
+      { onConflict: "seeker_id,job_id", ignoreDuplicates: true },
     );
 
   if (error) throw error;

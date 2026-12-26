@@ -3,6 +3,8 @@ import type {
   ApplicationStatus,
   JobApplicantDetail,
   SeekerApplicationDetail,
+  SavedExternalJobDetail,
+  SavedExternalJob,
 } from "@/lib/types";
 
 /**
@@ -19,6 +21,7 @@ export async function fetchMyApplications(
     .from("seeker_application_details")
     .select("*")
     .eq("seeker_id", seekerId)
+    .eq("is_external", false)
     .order("created_at", { ascending: false });
 
   if (error) throw error;
@@ -70,4 +73,21 @@ export async function markApplicationsViewed(
     .eq("status", "applied");
 
   if (error) throw error;
+}
+
+/** Separate private external bookmarks, including closed listings. */
+export async function fetchMySavedExternalJobs(seekerId: string): Promise<SavedExternalJobDetail[]> {
+  const { data, error } = await supabase.from("saved_external_job_details")
+    .select("*").eq("seeker_id", seekerId).order("created_at", { ascending: false });
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function setExternalApplicationReported(jobId: string, applied: boolean): Promise<SavedExternalJob> {
+  const { data, error } = await supabase.rpc("set_external_application_reported", {
+    p_job_id: jobId, p_applied: applied,
+  });
+  if (error) throw error;
+  if (!data) throw new Error("The server did not confirm the update.");
+  return data;
 }

@@ -10,6 +10,8 @@ export interface SwipeCommand {
   direction: SwipeDirection;
   /** Changes on every press so a repeated direction still re-fires. */
   nonce: number;
+  jobId: string;
+  generation: number;
 }
 
 interface SwipeCardProps {
@@ -20,6 +22,7 @@ interface SwipeCardProps {
   depth: number;
   onSwiped: (direction: SwipeDirection) => void;
   onTap: () => void;
+  onCancel: () => void;
   command?: SwipeCommand | null;
 }
 
@@ -29,12 +32,21 @@ export function SwipeCard({
   depth,
   onSwiped,
   onTap,
+  onCancel,
   command,
 }: SwipeCardProps) {
   const { ref, handlers, flyOut } = useSwipeCard({
     enabled: isTop,
     onSwiped,
     onTap,
+    beforeSwipe: (direction) => {
+      if (direction !== "right" || job.is_external) return true;
+      const confirmed = window.confirm(
+        `Apply for ${job.title} at ${job.company_name}? Your saved resume (if any) and candidate profile will be shared with this employer.`,
+      );
+      if (!confirmed) onCancel();
+      return confirmed;
+    },
   });
 
   // Button-driven swipes reuse the same fly-out and callback path as a drag.
@@ -75,7 +87,7 @@ export function SwipeCard({
           style={{ opacity: "var(--apply-op)" }}
         >
           <span className="text-xl font-extrabold tracking-widest text-green">
-            APPLY
+            {job.is_external ? "SAVE" : "APPLY"}
           </span>
         </div>
 
