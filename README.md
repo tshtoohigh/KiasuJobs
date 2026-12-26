@@ -13,18 +13,106 @@ landing/      optional Next.js marketing page (separate, self-contained)
 
 ---
 
-## Run it
+## Run the web app locally (localhost)
+
+This runs the actual KiasuJobs application (not the separate marketing page or Android APK).
+
+### 1. Prerequisites
+
+Install Git and Node.js 22 (with npm). Check them in VS Code's terminal:
 
 ```bash
-npm install
+git --version
+node --version
+npm --version
+```
+
+### 2. Download the project
+
+If you do not already have the repository on your computer:
+
+```bash
+git clone --branch phase1-foundation https://github.com/tshtoohigh/KiasuJobs.git
+cd KiasuJobs
+```
+
+If you already cloned it, open the repository folder in VS Code, then run:
+
+```bash
+git switch phase1-foundation
+git pull --ff-only origin phase1-foundation
+```
+
+The Phase 1 branch is currently the working beta branch; it is not yet merged into the default branch.
+
+### 3. Install dependencies
+
+From the repository root (the folder containing `package.json`):
+
+```bash
+npm ci
+```
+
+### 4. Configure the database
+
+Create a file named `.env.local` in the repository root by copying `.env.example`.
+
+Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+macOS / Linux:
+
+```bash
+cp .env.example .env.local
+```
+
+Set the following values in `.env.local` using your own development Supabase project settings:
+
+```dotenv
+VITE_SUPABASE_URL=https://YOUR-PROJECT-REF.supabase.co
+VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY
+VITE_GOOGLE_AUTH=false
+```
+
+Follow [Connect Supabase](#connect-supabase-one-time-setup) below to initialize the database and apply the migrations in order. Do not use a production database or administrative key for local testing. Keep `.env.local` out of Git.
+
+You can start the frontend without these values to see the setup screen, but login, job discovery and applications require a configured database.
+
+### 5. Start the web app
+
+```bash
 npm run dev
 ```
 
-Open **http://localhost:5173**
+Open **[http://localhost:5173](http://localhost:5173)** in Chrome, Edge or another browser. If port 5173 is busy, Vite may print a different URL in the terminal; use that URL instead.
 
-You'll see a setup screen until you connect a database. That's the next step.
+Keep the terminal running while you use the app. Changes to the React source will normally refresh the page automatically. Stop the server with `Ctrl+C`.
 
-## Connect Supabase (one time, ~2 minutes)
+### 6. Preview the production build (optional)
+
+```bash
+npm run build
+npm run preview
+```
+
+Open the local URL shown in the terminal (normally [http://localhost:4173](http://localhost:4173)). This is a local preview, not a public deployment.
+
+### Troubleshooting
+
+| Problem | What to check |
+| --- | --- |
+| `npm` is not recognized | Install Node.js and reopen the terminal. |
+| `package.json` not found | Run commands from the KiasuJobs repository root, not the `landing/` folder. |
+| Supabase setup screen | Check `.env.local` and restart the dev server. |
+| Cannot sign in or load jobs | Confirm database migrations, correct public keys, network access and email confirmation. |
+| Browser cannot connect | Keep Vite running and use the Local URL printed in the terminal. |
+
+For phone testing, see [Testing on your phone over Wi-Fi](#testing-on-your-phone-over-wi-fi).
+
+## Connect Supabase (one-time setup)
 
 1. Create a free project at [supabase.com/dashboard](https://supabase.com/dashboard).
 2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql`, click **Run**.
@@ -59,8 +147,7 @@ Demo accounts from `seed.sql` — password `password123` for all of them:
 
 Or create your own account — the sign-up form asks which role you want.
 
-> Supabase turns email confirmation **on** by default. For a smoother dev loop, switch it off under
-> **Authentication → Providers → Email**, or click the link in the email it sends.
+> Keep email confirmation enabled for public beta and production. For real sign-ups, check the confirmation email before signing in. Demo accounts are for disposable development databases only.
 
 ---
 
