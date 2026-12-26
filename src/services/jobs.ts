@@ -84,7 +84,7 @@ export async function createJobPosting(
       job_type: input.job_type,
       employment_type: input.employment_type,
       industry: input.industry,
-      status: input.status ?? "published",
+      status: input.status ?? "draft",
     })
     .select("*")
     .single();

@@ -2,38 +2,29 @@ import { createClient } from "@supabase/supabase-js";
 
 import type { Database } from "./database";
 
-// ---------------------------------------------------------------------------
-// 👇 PASTE YOUR SUPABASE CREDENTIALS HERE
-//
-// Where to find them:
-//   supabase.com → your project → Settings → API
-//     • Project URL      → SUPABASE_URL
-//     • anon public key  → SUPABASE_ANON_KEY
-//
-// The anon key is designed to ship in client code — it's safe to commit. Every
-// table is protected by Row Level Security (see supabase/schema.sql), so this
-// key on its own grants no access to anyone else's data.
-//
-// Never put the `service_role` key here. That one bypasses RLS entirely.
-// ---------------------------------------------------------------------------
-const SUPABASE_URL = "https://YOUR-PROJECT-REF.supabase.co";
-const SUPABASE_ANON_KEY = "YOUR-ANON-KEY";
+// Only public browser credentials belong in VITE_ variables.
+const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? "").trim();
+const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? "").trim();
 
-/** True while the placeholders above are untouched, so the UI can explain itself. */
-export const isSupabaseConfigured =
-  !SUPABASE_URL.includes("YOUR-PROJECT-REF") &&
-  !SUPABASE_ANON_KEY.includes("YOUR-ANON-KEY");
+export const isSupabaseConfigured = /^https?:\/\/[^\s]+$/.test(SUPABASE_URL) &&
+  SUPABASE_ANON_KEY.length > 20 &&
+  !SUPABASE_ANON_KEY.startsWith("sb_secret_") &&
+  !SUPABASE_ANON_KEY.includes("YOUR-") && (() => {
+    if (!SUPABASE_ANON_KEY.includes(".")) return true;
+    try { return JSON.parse(atob(SUPABASE_ANON_KEY.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role === "anon"; } catch { return false; }
+  })();
+export const isGoogleEnabled = import.meta.env.VITE_GOOGLE_AUTH === "true";
 
 export const supabase = createClient<Database>(
-  SUPABASE_URL,
-  SUPABASE_ANON_KEY,
+  isSupabaseConfigured ? SUPABASE_URL : "https://invalid.invalid",
+  isSupabaseConfigured ? SUPABASE_ANON_KEY : "unconfigured-public-key",
   {
     auth: {
       // localStorage keeps you signed in across reloads and app restarts.
-      persistSession: true,
-      autoRefreshToken: true,
+      persistSession: isSupabaseConfigured,
+      autoRefreshToken: isSupabaseConfigured,
       // A browser/Capacitor app does come back with tokens in the URL after OAuth.
-      detectSessionInUrl: true,
+      detectSessionInUrl: isSupabaseConfigured,
       flowType: "pkce",
     },
   },

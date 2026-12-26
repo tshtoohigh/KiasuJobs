@@ -123,14 +123,21 @@ export async function upsertSeekerProfile(
 
 export async function setSeekerResume(
   userId: string,
-  resumePath: string,
-  resumeFilename: string,
+  resumePath: string | null,
+  resumeFilename: string | null,
 ): Promise<void> {
   const { error } = await supabase.from("seeker_profiles").upsert(
     {
       user_id: userId,
       resume_path: resumePath,
       resume_filename: resumeFilename,
+      resume_text: null,
+      ai_summary: null,
+      ai_keywords: [],
+      ai_skills: [],
+      ai_titles: [],
+      ai_seniority: null,
+      ai_parsed_at: null,
     },
     { onConflict: "user_id" },
   );

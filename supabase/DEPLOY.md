@@ -5,16 +5,16 @@ Two functions power the parts of KiasuJobs that need a server:
 | Function       | Does                                                       | Needs a key?          |
 | -------------- | ---------------------------------------------------------- | --------------------- |
 | `ingest-jobs`  | Pulls real job openings from public job APIs on a schedule | Optional (Adzuna)     |
-| `parse-resume` | Reads a resume and extracts match keywords                 | Optional (OpenRouter) |
+| `parse-resume` | Retired endpoint; returns 410                            | None |
 
-Resume matching can use dictionary lookup without an AI key. External ingestion is disabled by default and requires explicit source approval.
+Resume matching is entirely local. External ingestion is disabled by default and requires explicit source approval.
 
 ## Prerequisites
 
 ```bash
 npm install -g supabase
 supabase login
-supabase link --project-ref owgbiyehihsdvpkgsllg
+supabase link --project-ref YOUR_STAGING_PROJECT_REF
 ```
 
 ---
@@ -26,7 +26,9 @@ In the Supabase SQL Editor, run in this order:
 1. `schema.sql` — tables, RLS, storage, functions (skip if already done)
 2. `upgrade-v2.sql` — external job columns, AI fields, match scoring
 3. `upgrade-v3-applications.sql` — saved external jobs, validated application RPCs and retained closed-job history
-4. `seed.sql` — disposable local/staging demo employers and jobs only (optional)
+4. `upgrade-v4-resume-privacy.sql` — exact resume snapshots, private profiles and raw text removal
+5. `upgrade-v5-beta-auth.sql` — role immutability and draft-only employer publishing
+6. `seed.sql` — disposable local/staging demo employers and jobs only (optional)
 
 On upgrade, legacy external application rows are converted to private saved jobs before removal.
 They are not marked applied: the old system could not verify an external submission. Back up first.
@@ -42,34 +44,19 @@ Demo seed data is for disposable local/staging databases only.
 
 ---
 
-## 2. Resume parsing — `parse-resume`
+## 2. Resume matching and beta privacy
+
+Deploy the retired endpoint to prevent outdated clients from sending resume text to the former AI service:
 
 ```bash
 supabase functions deploy parse-resume
 ```
 
-That's enough to make it work. It falls back to dictionary matching against
-~200 skills, which is free and instant.
+No OpenRouter key is needed. Browser matching stores only dictionary matches. Back up and review the raw-text purge before v4. Old backups and third-party retention are not automatically erased. Submitted versions remain immutable; removing a future attachment is not deletion. Before public beta, establish an operator deletion/retention process, privacy notice, incident contact and employer review.
 
-For better extraction, add an [OpenRouter](https://openrouter.ai) key (same
-provider RS Finance uses, free models available):
+New employer postings are drafts. A trusted operator must verify the employer, review the role for student suitability and safety, and publish it through the database using administrative access. Review existing published listings before launching; the migration does not approve them. External feeds remain disabled pending permission and moderation.
 
-```bash
-supabase secrets set OPENROUTER_API_KEY=sk-or-v1-your-key-here
-```
-
-The function tries these free models in order until one answers:
-
-- `meta-llama/llama-3.3-70b-instruct:free`
-- `google/gemini-2.0-flash-exp:free`
-- `meta-llama/llama-3.1-8b-instruct:free`
-
-The response tells you which path ran — `mode: "ai"` or `mode: "heuristic"`.
-
-> The key stays in Supabase secrets and is only read server-side. It never
-> reaches the browser.
-
----
+Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel; never use administrative credentials. Set VITE_GOOGLE_AUTH only after configuring the provider. Configure the exact production and staging origins as auth redirect allowlist entries, including /reset-password, email confirmation and minimum password length of 10. Test real email delivery and recovery. Do not disable email confirmation in production.
 
 ## 3. Real job ingestion — `ingest-jobs`
 

@@ -12,6 +12,7 @@ import { Applicants } from "@/pages/Applicants";
 import { Applications } from "@/pages/Applications";
 import { Discover } from "@/pages/Discover";
 import { EmployerProfile } from "@/pages/EmployerProfile";
+import { ResetPassword } from "@/pages/ResetPassword";
 import { Login } from "@/pages/Login";
 import { NewJob } from "@/pages/NewJob";
 import { OnboardEmployer } from "@/pages/OnboardEmployer";
@@ -50,10 +51,11 @@ export function App() {
   const init = useAuth((state) => state.init);
   const role = useAuth((state) => state.appUser?.role ?? null);
   const stage = useAuthStage();
+  const userId = useAuth((state) => state.session?.user.id);
 
   useEffect(() => {
     // Returns an unsubscribe function for the auth listener.
-    return init();
+    if (isSupabaseConfigured) return init();
   }, [init]);
 
   // Nothing works until the Supabase keys are filled in, so say so plainly
@@ -67,6 +69,14 @@ export function App() {
       </div>
     );
   }
+
+  if (window.location.pathname === "/reset-password") return <ResetPassword />;
+  if (stage === "error") return <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
+    <h1 className="text-xl font-bold">Could not load your account</h1>
+    <p className="text-muted">Check your connection and try again.</p>
+    <button className="text-accent font-semibold" onClick={() => window.location.reload()}>Try again</button>
+    <button className="text-muted" onClick={() => void useAuth.getState().signOut()}>Sign out</button>
+  </div>;
 
   if (stage === "signed-out") {
     return (
@@ -110,7 +120,7 @@ export function App() {
   return (
     <>
       {role === "employer" ? (
-        <AppShell items={EMPLOYER_NAV}>
+        <AppShell key={userId} items={EMPLOYER_NAV}>
           <Routes>
             <Route path="/" element={<Postings />} />
             <Route path="/new-job" element={<NewJob />} />
@@ -120,7 +130,7 @@ export function App() {
           </Routes>
         </AppShell>
       ) : (
-        <AppShell items={SEEKER_NAV}>
+        <AppShell key={userId} items={SEEKER_NAV}>
           <Routes>
             <Route path="/" element={<Discover />} />
             <Route path="/applications" element={<Applications />} />

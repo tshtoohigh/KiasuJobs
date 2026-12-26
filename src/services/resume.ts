@@ -1,3 +1,4 @@
+import { heuristicParse } from "@/lib/resumeMatching";
 import { supabase } from "@/lib/supabase";
 import type { ResumeInsights } from "@/lib/types";
 
@@ -5,7 +6,7 @@ import type { ResumeInsights } from "@/lib/types";
  * Turning a resume into match keywords, in three steps:
  *
  *   1. extractResumeText  — get plain text out of the file, in the browser
- *   2. analyseResume      — send that text to the parse-resume Edge Function
+ *   2. analyseResume      — match text locally in the browser
  *   3. saveResumeInsights — persist the keywords so get_job_feed can rank on them
  *
  * PDF text extraction happens client-side on purpose: it keeps the file itself
@@ -30,7 +31,7 @@ async function extractPdfText(file: File): Promise<string> {
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
   const data = new Uint8Array(await file.arrayBuffer());
-  const pdf = await pdfjs.getDocument({ data }).promise;
+  const pdf = await pdfjs.getDocument({ data, isEvalSupported: false }).promise;
 
   const pages: string[] = [];
   // 12 pages is far more than any real resume; a guard against pathological files.
@@ -105,55 +106,25 @@ export async function extractResumeText(file: File): Promise<string> {
   return text;
 }
 
-/**
- * Sends resume text to the Edge Function for keyword extraction.
- *
- * The function tries an AI model first and falls back to dictionary matching,
- * so this resolves with usable keywords whether or not OPENROUTER_API_KEY is
- * configured. `mode` on the result says which path ran.
- */
-export async function analyseResume(
-  resumeText: string,
-): Promise<ResumeInsights> {
-  const { data, error } = await supabase.functions.invoke<
-    ResumeInsights & { error?: string }
-  >("parse-resume", { body: { resumeText } });
-
-  if (error) {
-    throw new Error(
-      `Resume analysis is unavailable. Deploy the parse-resume function, or skip this step. (${error.message})`,
-    );
-  }
-  if (!data || data.error) {
-    throw new Error(data?.error ?? "The resume could not be analysed.");
-  }
-
-  return {
-    skills: data.skills ?? [],
-    titles: data.titles ?? [],
-    keywords: data.keywords ?? [],
-    seniority: data.seniority ?? null,
-    summary: data.summary ?? null,
-    mode: data.mode ?? "heuristic",
-  };
+/** Match only dictionary keywords locally; no resume text leaves the browser. */
+export async function analyseResume(resumeText: string): Promise<ResumeInsights> {
+  return heuristicParse(resumeText.slice(0, 40000));
 }
 
 /** Persists the extracted keywords. This is what re-ranks the deck. */
 export async function saveResumeInsights(
   userId: string,
-  resumeText: string,
   insights: ResumeInsights,
 ): Promise<void> {
   const { error } = await supabase.from("seeker_profiles").upsert(
     {
       user_id: userId,
-      // Stored so the resume can be re-analysed later without a re-upload.
-      resume_text: resumeText.slice(0, 40000),
+      resume_text: null,
       ai_keywords: insights.keywords,
       ai_skills: insights.skills,
       ai_titles: insights.titles,
       ai_seniority: insights.seniority,
-      ai_summary: insights.summary,
+      ai_summary: null,
       ai_parsed_at: new Date().toISOString(),
     },
     { onConflict: "user_id" },

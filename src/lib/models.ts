@@ -41,8 +41,8 @@ export interface SeekerProfile {
   preferred_locations: string[];
   industries: string[];
 
-  // --- Extracted from the resume by the parse-resume function -------------
-  /** Plain text pulled out of the uploaded file, kept so we can re-parse. */
+  // --- Extracted locally from the resume -------------
+  /** Legacy field; must remain null after the v4 privacy migration. */
   resume_text: string | null;
   /** Lowercased terms that drive match scoring in `get_job_feed`. */
   ai_keywords: string[];

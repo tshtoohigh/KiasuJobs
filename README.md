@@ -31,13 +31,14 @@ You'll see a setup screen until you connect a database. That's the next step.
 3. New query → paste `supabase/upgrade-v2.sql` → **Run**. This adds real-job ingestion support,
    the resume AI fields, and match scoring.
 4. New query → paste `supabase/upgrade-v3-applications.sql` → **Run** after backing up and testing on staging. Separates private saves from internal applications.
-5. For disposable local/staging databases only, run `supabase/seed.sql`. Never use the shared demo passwords in production.
-6. Go to **Settings → API** and copy:
+5. Apply `supabase/upgrade-v4-resume-privacy.sql` then `supabase/upgrade-v5-beta-auth.sql`.
+6. For disposable local/staging databases only, run `supabase/seed.sql`. Never use the shared demo passwords in production.
+7. Go to **Settings → API** and copy:
    - **Project URL**
    - **anon public** key
-7. Paste both into the top of `src/lib/supabase.ts`, replacing the placeholders.
+8. Copy `.env.example` to `.env.local`, set the public URL and anon key, then restart Vite.
 
-Save the file. Vite hot-reloads and the setup screen disappears.
+Never seed production. For web hosting set the same public variables in the hosting dashboard.
 
 > The anon key belongs in client code — every table is protected by Row Level Security, so it grants
 > no access to anyone else's data on its own. Never paste the `service_role` key.
@@ -96,33 +97,15 @@ source-specific expiry checks still need implementation.
 Ingested jobs have no employer account, so they behave slightly differently: the card is labelled
 **via provider** and swiping right creates a private bookmark in Saved jobs. The original listing link is there; the seeker may explicitly mark the external application as self-reported. No resume or employer application is created. Existing global expiry cleanup is conditional; source-specific expiry checks are a follow-up.
 
-## Resume AI
+## Private resume matching
 
-Upload a resume and the app reads it to rank your deck.
+PDFs are optional and stored in a private storage bucket. The browser extracts text and matches a fixed skill dictionary locally; only matching terms are stored, never raw text. Employers see the exact submitted PDF version after a confirmed in-app application. Removing a future attachment does not erase previously submitted files. The legacy parse-resume endpoint is retired; deploy its replacement to disable third-party traffic.
 
-1. PDF text is extracted **in the browser** with pdf.js — the file itself never goes to the AI
-2. That text goes to the `parse-resume` Edge Function, which extracts skills, titles and keywords
-3. Keywords are stored on your profile, and `get_job_feed` ranks jobs by how many they hit
-
-Cards then show a **84% match** badge and the specific terms that matched, so the ranking is
-explainable rather than a black box.
-
-**It works with no AI key.** Without `OPENROUTER_API_KEY` the function falls back to dictionary
-matching over ~200 skills — less nuanced, but free, instant, and enough to rank a feed. Add an
-[OpenRouter](https://openrouter.ai) key (free models available, same provider RS Finance uses) for
-better extraction:
-
-```bash
-supabase functions deploy parse-resume
-supabase secrets set OPENROUTER_API_KEY=sk-or-v1-...
-```
-
-Scanned or image-only PDFs can't be read — the UI detects that and offers a paste-the-text box
-instead of failing silently.
+Scanned PDFs can use optional local text matching. See [deployment guide](supabase/DEPLOY.md) for beta privacy and retention requirements.
 
 ## Google sign-in
 
-The code is already wired up (PKCE flow). You just need to enable the provider — see
+The code is wired up (PKCE flow). Set `VITE_GOOGLE_AUTH=true` only after configuring Google. You just need to enable the provider — see
 **[supabase/DEPLOY.md → Google sign-in](./supabase/DEPLOY.md#google-sign-in)** for the exact
 redirect URI and dashboard steps.
 

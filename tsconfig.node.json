@@ -1,12 +1,16 @@
 {
   "compilerOptions": {
-    "composite": true,
     "skipLibCheck": true,
     "module": "ESNext",
     "moduleResolution": "bundler",
     "allowSyntheticDefaultImports": true,
     "strict": true,
-    "noEmit": true
+    "noEmit": true,
+    "target": "ES2020"
   },
-  "include": ["vite.config.ts", "capacitor.config.ts", "tailwind.config.ts"]
+  "include": [
+    "vite.config.ts",
+    "capacitor.config.ts",
+    "tailwind.config.ts"
+  ]
 }

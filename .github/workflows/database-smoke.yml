@@ -5,6 +5,11 @@ on:
       - 'supabase/**'
       - 'src/**'
       - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig*.json'
+      - 'vercel.json'
+      - 'public/**'
+      - 'index.html'
       - '.github/workflows/database-smoke.yml'
   push:
     branches: ['phase1-foundation']
@@ -32,7 +37,7 @@ jobs:
         run: supabase start
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
-      - name: Apply v2 and v3 upgrades and regression tests
+      - name: Apply v2–v5 upgrades and regression tests
         env:
           PGCONNECT_TIMEOUT: 15
         run: |
@@ -44,6 +49,11 @@ jobs:
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v3-applications.sql
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v3-applications.sql
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/application-integrity.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v4-resume-privacy.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v4-resume-privacy.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v5-beta-auth.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v5-beta-auth.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/beta-privacy.sql
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
@@ -55,5 +65,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm run build

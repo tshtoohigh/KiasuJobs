@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { Button, ErrorNotice, Field } from "@/components/ui";
-import { describeSupabaseError } from "@/lib/supabase";
+import { describeSupabaseError, isGoogleEnabled, supabase } from "@/lib/supabase";
 import { useAuth } from "@/stores/useAuth";
 import type { UserRole } from "@/lib/types";
 
@@ -21,6 +21,7 @@ export function Login() {
 
   const [busy, setBusy] = useState<"email" | "google" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [resetSent, setResetSent] = useState(false);
   const [confirmSent, setConfirmSent] = useState(false);
 
   const submit = async () => {
@@ -28,8 +29,8 @@ export function Login() {
 
     if (mode === "signup") {
       if (!fullName.trim()) return setError("What should we call you?");
-      if (password.length < 6)
-        return setError("Passwords need at least 6 characters.");
+      if (password.length < 10)
+        return setError("Passwords need at least 10 characters.");
     }
     if (!email.trim() || !password)
       return setError("Enter your email and password.");
@@ -55,6 +56,21 @@ export function Login() {
     }
   };
 
+  const resetPassword = async () => {
+    setError(null);
+    if (!email.trim()) return setError("Enter your email first.");
+    setBusy("email");
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: window.location.origin + "/reset-password",
+      });
+      if (error) throw error;
+      setResetSent(true);
+    } catch {
+      setError("Unable to request a reset right now. Try again later.");
+    } finally { setBusy(null); }
+  };
+
   const google = async () => {
     setError(null);
     setBusy("google");
@@ -73,10 +89,6 @@ export function Login() {
         <p className="leading-relaxed text-muted">
           We sent a confirmation link to {email.trim()}. Tap it, then come back
           and sign in.
-        </p>
-        <p className="rounded-xl bg-surface p-3 text-xs leading-relaxed text-muted-dark">
-          You can turn confirmations off in Supabase under Authentication →
-          Providers → Email, which is handy while developing.
         </p>
         <Button
           variant="secondary"
@@ -98,7 +110,7 @@ export function Login() {
           KiasuJobs
         </h1>
         <p className="mt-2 text-lg leading-snug text-muted">
-          Swipe right to apply. That's the whole application.
+          Swipe to discover student-friendly jobs. Save or apply when you're ready.
         </p>
       </div>
 
@@ -112,7 +124,7 @@ export function Login() {
           <div className="mb-5 flex flex-col gap-3">
             <RoleChoice
               title="I'm job hunting"
-              description="Swipe through roles and apply in one gesture."
+              description="Discover roles and choose when to apply."
               selected={role === "seeker"}
               onClick={() => setRole("seeker")}
             />
@@ -164,6 +176,9 @@ export function Login() {
         {mode === "signup" ? "Create account" : "Sign in"}
       </Button>
 
+      {mode === "signin" ? <button type="button" className="mt-3 text-sm text-accent" disabled={busy !== null} onClick={() => void resetPassword()}>Forgot password?</button> : null}
+      {resetSent ? <p className="mt-2 text-sm text-muted" role="status">If an account matches that email, check your inbox for a reset link.</p> : null}
+      {isGoogleEnabled ? <>
       <div className="my-5 flex items-center gap-3">
         <span className="h-px flex-1 bg-border" />
         <span className="text-xs text-muted-dark">or</span>
@@ -181,6 +196,8 @@ export function Login() {
         Continue with Google
       </Button>
 
+      </> : null}
+
       <p className="mt-6 text-center text-sm text-muted">
         {mode === "signup" ? "Already have an account? " : "New here? "}
         <button
@@ -195,11 +212,6 @@ export function Login() {
         </button>
       </p>
 
-      <p className="mt-8 text-center text-xs leading-relaxed text-muted-dark">
-        Demo accounts (password: password123)
-        <br />
-        seeker@kiasujobs.test · hiring@kopitech.test
-      </p>
     </div>
   );
 }

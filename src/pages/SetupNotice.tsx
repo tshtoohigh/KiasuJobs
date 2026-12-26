@@ -4,6 +4,7 @@
  * is a much worse first-run experience than being told what to do.
  */
 export function SetupNotice() {
+  if (import.meta.env.PROD) return <div className="p-6 text-center"><h1 className="text-xl font-bold">KiasuJobs is temporarily unavailable</h1><p className="mt-2 text-muted">Please try again later.</p></div>;
   return (
     <div className="mx-auto flex h-full max-w-lg flex-col justify-center gap-5 p-6">
       <div>
@@ -44,10 +45,9 @@ export function SetupNotice() {
           <Code>Project URL</Code> and <Code>anon public</Code> key.
         </Step>
         <Step n={4}>
-          Paste both into <Code>src/lib/supabase.ts</Code> at the top, replacing
-          the placeholders.
+          Copy <Code>.env.example</Code> to <Code>.env.local</Code> and set the two VITE variables.
         </Step>
-        <Step n={5}>Save. Vite hot-reloads and this screen disappears.</Step>
+        <Step n={5}>Restart Vite. Follow supabase/DEPLOY.md to apply all upgrades.</Step>
       </ol>
 
       <p className="text-xs leading-relaxed text-muted-dark">

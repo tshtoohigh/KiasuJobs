@@ -85,3 +85,13 @@ applied schema changes.
 Interview talking point: an optimistic UI can feel responsive without calling
 an uncertain server write a success. The backend is the source of truth and
 idempotency lets the same operation be retried safely after network failure.
+
+## Phase 1.3–1.5 — privacy, auth and web foundation
+
+See [phase-1-changelog.md](phase-1-changelog.md) for every changed file.
+Matching now uses deterministic in-browser keywords rather than external AI;
+employer access is limited to the submitted resume version. Draft-only beta
+publishing requires operator review. Environment configuration, recovery, safe
+cache retirement and CI upgrades support staging. Previous v2/v3 CI passed;
+previous web build failed TS6310. New CI and real browser/storage/auth testing
+are required before release. No production changes were performed.
