@@ -12,9 +12,8 @@ Resume matching is entirely local. External ingestion is disabled by default and
 ## Prerequisites
 
 ```bash
-npm install -g supabase
-supabase login
-supabase link --project-ref YOUR_STAGING_PROJECT_REF
+npx supabase login
+npx supabase projects list
 ```
 
 ---
@@ -29,7 +28,8 @@ In the Supabase SQL Editor, run in this order:
 4. `upgrade-v4-resume-privacy.sql` — exact resume snapshots, private profiles and raw text removal
 5. `upgrade-v5-beta-auth.sql` — role immutability and draft-only employer publishing
 6. `upgrade-v6-import-review.sql` — external imports staged for review; changed listings re-reviewed
-7. `seed.sql` — disposable local/staging demo employers and jobs only (optional)
+7. `upgrade-v7-import-readiness.sql` — refuse writes unless the review trigger is enabled
+8. `seed.sql` — disposable local/staging demo employers and jobs only (optional)
 
 On upgrade, legacy external application rows are converted to private saved jobs before removal.
 They are not marked applied: the old system could not verify an external submission. Back up first.
@@ -50,7 +50,7 @@ Demo seed data is for disposable local/staging databases only.
 Deploy the retired endpoint to prevent outdated clients from sending resume text to the former AI service:
 
 ```bash
-supabase functions deploy parse-resume
+npx supabase functions deploy parse-resume --project-ref YOUR_STAGING_PROJECT_REF
 ```
 
 No OpenRouter key is needed. Browser matching stores only dictionary matches. Back up and review the raw-text purge before v4. Old backups and third-party retention are not automatically erased. Submitted versions remain immutable; removing a future attachment is not deletion. Before public beta, establish an operator deletion/retention process, privacy notice, incident contact and employer review.
@@ -61,79 +61,23 @@ Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel; never use administra
 
 ## 3. Real job ingestion — `ingest-jobs`
 
-```bash
-supabase functions deploy ingest-jobs --no-verify-jwt
-supabase secrets set INGEST_SECRET=$(openssl rand -hex 24)
-```
+Follow the **[Phase 2.2 Windows setup and first-import guide](../docs/phase-2.2-live-jobs.md)**.
+It contains exact SQL migration links, the PowerShell commands for deployment and
+secrets, a no-write preview, an authorized import, and selective publication.
 
-`--no-verify-jwt` is required: the caller is Postgres on a cron, not a signed-in
-user. Authorisation is the `INGEST_SECRET` header instead.
+Jobicy is the first candidate: remote internships, part-time jobs, and junior/entry-level
+full-time or contract roles with Singapore, APAC or worldwide eligibility. Attribution
+and the original Jobicy URL are retained. No paid API key is required. Treat all
+imports as unverified drafts until a trusted operator checks location, availability,
+employer, and suitability for students. Do not enable other providers or cron until
+terms, moderation and expiry handling are validated.
 
-### Sources
-
-All adapters are disabled unless explicitly approved in the server environment. Apply v6 before enabling any importer: external listings arrive as drafts, unchanged reviewed versions remain published, and changed versions return to review. Jobicy uses the official APAC internship/part-time feed; APAC coverage does not assure Singapore eligibility. See [job aggregation plan](../docs/job-aggregation.md).
-Before enabling any source, verify redistribution and sign-in restrictions,
-attribution, Singapore coverage, age-appropriate listing moderation, and retention
-requirements. A publicly available API does not imply permission to republish.
-Set `INGEST_APPROVED_SOURCES` to a comma-separated list of approved provider IDs;
-leave it unset for the initial beta until these checks are complete.
-
-
-| Source    | Key  | What you get                 |
-| --------- | ---- | ---------------------------- |
-| Remotive  | none | Remote tech roles            |
-| Arbeitnow | none | Global, incl. visa-sponsored |
-| Jobicy    | none | Remote, with regions         |
-| Adzuna    | key + licence for login-gated use | Singapore coverage must be confirmed |
-
-To investigate Singapore API coverage and permitted usage, start at
-[developer.adzuna.com](https://developer.adzuna.com/):
-
-```bash
-supabase secrets set ADZUNA_APP_ID=your-app-id
-supabase secrets set ADZUNA_APP_KEY=your-app-key
-supabase secrets set ADZUNA_COUNTRY=sg # only after confirming supported coverage
-```
-
-### Run it once by hand
-
-```bash
-curl -X POST \
-  -H "x-ingest-secret: YOUR_INGEST_SECRET" \
-  https://owgbiyehihsdvpkgsllg.supabase.co/functions/v1/ingest-jobs
-```
-
-You get a report back:
-
-```json
-{
-  "ok": true,
-  "total_written": 118,
-  "sources": {
-    "remotive": { "fetched": 40, "written": 40 },
-    "arbeitnow": { "fetched": 40, "written": 40 },
-    "jobicy": { "fetched": 38, "written": 38 },
-    "adzuna": { "fetched": 0, "written": 0 }
-  }
-}
-```
-
-### Then automate it
-
-Open `supabase/cron.sql`, replace `<INGEST_SECRET>` with your secret, and run it
-in the SQL Editor. It schedules a run every 6 hours using `pg_cron` + `pg_net`.
-
-Check on it:
-
-```sql
-select jobname, schedule, active from cron.job;
-
-select source, count(*) filter (where status = 'published') as live, max(updated_at)
-from public.job_postings group by source order by live desc;
-```
+The importer is disabled by default. Writes fail closed unless v6/v7 review protection
+is present. `--no-verify-jwt` is scoped to the ingest function only; the caller
+must send a server-only secret instead. Never put it in browser code.
 
 ---
-
+ 
 ## How ingested jobs differ
 
 An ingested posting has no employer account behind it, so:
@@ -143,7 +87,7 @@ An ingested posting has no employer account behind it, so:
 - Swiping right creates a private bookmark in Saved jobs, not a row in applications
 - Saved jobs shows the original listing link and supports explicit self-reported application status
 - The employer never receives a resume or application from a save
-- The existing 45-day global cleanup runs only when all adapters successfully import; provider-specific expiry verification is a follow-up
+- No global age-based cleanup: manually recheck original listings and close inactive jobs until provider-specific expiry verification is implemented.
 
 Jobs posted by employers inside the app are unaffected and still work end to end.
 

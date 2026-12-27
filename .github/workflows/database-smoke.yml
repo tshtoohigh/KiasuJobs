@@ -39,7 +39,7 @@ jobs:
         run: supabase start
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
-      - name: Apply v2–v5 upgrades and regression tests
+      - name: Apply v2–v7 upgrades and regression tests
         env:
           PGCONNECT_TIMEOUT: 15
         run: |
@@ -59,6 +59,9 @@ jobs:
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v6-import-review.sql
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v6-import-review.sql
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/import-review.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v7-import-readiness.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v7-import-readiness.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/import-readiness.sql
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
@@ -71,6 +74,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
+      - run: node --experimental-strip-types --test supabase/tests/jobicy.test.mjs
       - run: npm run build
       - name: Install browser for website smoke tests
         run: npx playwright install --with-deps chromium

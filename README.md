@@ -130,7 +130,7 @@ See [website beta development log](docs/website-beta.md) for the redesign and ch
 3. New query → paste `supabase/upgrade-v2.sql` → **Run**. This adds real-job ingestion support,
    the resume AI fields, and match scoring.
 4. New query → paste `supabase/upgrade-v3-applications.sql` → **Run** after backing up and testing on staging. Separates private saves from internal applications.
-5. Apply `supabase/upgrade-v4-resume-privacy.sql` then `supabase/upgrade-v5-beta-auth.sql`, then `supabase/upgrade-v6-import-review.sql`.
+5. Apply `supabase/upgrade-v4-resume-privacy.sql` then `supabase/upgrade-v5-beta-auth.sql`, then `supabase/upgrade-v6-import-review.sql` and `supabase/upgrade-v7-import-readiness.sql`.
 6. For disposable local/staging databases only, run `supabase/seed.sql`. Never use the shared demo passwords in production.
 7. Go to **Settings → API** and copy:
    - **Project URL**
@@ -168,38 +168,15 @@ The discovery deck shows a single active card. Drag deliberately left to skip or
 
 Approved external listings have an **Apply on [provider]** link that opens the source's original listing without submitting an application. Imported listings are private drafts until reviewed. See [the job aggregation plan](docs/job-aggregation.md) for provider terms, approval and rollout.
 
-## Real job openings
+## Real job openings (Phase 2.2)
 
-Jobs come from two places: **employers posting inside the app**, and **an ingestion function
-pulling live listings from public job APIs**.
+**[First live import — Windows and Supabase copy/paste guide](docs/phase-2.2-live-jobs.md)**
 
-| Source    | Key needed  | What it gives you            |
-| --------- | ----------- | ---------------------------- |
-| Remotive  | none        | Remote tech roles            |
-| Arbeitnow | none        | Global, incl. visa-sponsored |
-| Jobicy    | none        | Remote, region-filtered      |
-| Adzuna    | free signup | **Real Singapore listings**  |
+KiasuJobs supports both employer-created listings and approved provider imports. The first enabled provider for staging is Jobicy (remote roles with Singapore, APAC or anywhere eligibility). Its public API requires source attribution and the original Jobicy listing link. No API key is needed. Actual availability varies; local on-site student jobs require direct employers or licensed local feed partners.
 
-Deploy it and schedule it — full steps in **[supabase/DEPLOY.md](./supabase/DEPLOY.md)**:
+Imports are disabled by default. After the v6/v7 database migrations, deploy the importer, set the server-only source allowlist and secret, and preview before writing. Imported jobs are drafts until a trusted operator reviews the original posting and publishes selected suitable roles. A right swipe saves an external listing; it does not submit an application or resume. Keep the original source link and review active listings regularly.
 
-```bash
-supabase functions deploy ingest-jobs --no-verify-jwt
-supabase secrets set INGEST_SECRET=$(openssl rand -hex 24)
-```
-
-Imports are disabled by default. Do not enable a provider until its redistribution,
-attribution, eligibility/moderation, data-retention and login-gating requirements
-have been reviewed. Set the server-only `INGEST_APPROVED_SOURCES` allowlist only
-after approval, and use a staging database first. See [DEPLOY.md](supabase/DEPLOY.md).
-Automatic global expiry cleanup is disabled for limited search feeds;
-source-specific expiry checks still need implementation.
-
-> **Why not LinkedIn or Indeed?** Both forbid scraping in their terms, actively block it, and
-> Indeed shut down its public API. A scraper would break within days and expose you to legal risk.
-> The four sources above publish APIs meant for exactly this.
-
-Ingested jobs have no employer account, so they behave slightly differently: the card is labelled
-**via provider** and swiping right creates a private bookmark in Saved jobs. The original listing link is there; the seeker may explicitly mark the external application as self-reported. No resume or employer application is created. Existing global expiry cleanup is conditional; source-specific expiry checks are a follow-up.
+Do not enable Remotive, Arbeitnow, Adzuna or any other source before validating their redistribution, eligibility, attribution and sign-in conditions. Automated provider-specific closure checks remain a follow-up; no global stale cleanup is performed.
 
 ## Private resume matching
 

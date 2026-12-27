@@ -21,6 +21,7 @@
 // INGEST_SECRET header (or a service_role bearer token) — see `authorise`.
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { jobicyQueries, mapJobicy, type JobicyRaw } from "./jobicy.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
 
 const corsHeaders = {
@@ -287,43 +288,19 @@ async function fetchArbeitnow(): Promise<NormalisedJob[]> {
 }
 
 async function fetchJobicy(): Promise<NormalisedJob[]> {
-  const payload = (await fetchJson(
-    `https://jobicy.com/api/jobs?count=${PER_SOURCE_LIMIT}&geo=apac&level=entry-level,junior&type=internship,part-time`,
-  )) as { jobs?: Record<string, unknown>[] };
-
-  return (payload.jobs ?? []).slice(0, PER_SOURCE_LIMIT).map((raw) => {
-    const description = stripHtml(
-      String(raw.jobDescription ?? raw.jobExcerpt ?? ""),
-    );
-    const industries = Array.isArray(raw.jobIndustry)
-      ? raw.jobIndustry.map(String)
-      : [];
-    const types = Array.isArray(raw.jobType) ? raw.jobType.map(String) : [];
-
-    return {
-      source: "jobicy",
-      external_id: validProviderId(raw.id),
-      external_url: String(raw.url ?? ""),
-      title: truncate(String(raw.jobTitle ?? "Untitled role"), 200),
-      description: truncate(description || "No description provided.", 20000),
-      requirements: extractRequirements(description),
-      // Jobicy quotes annual salaries.
-      salary_min: annualToMonthly(sane(raw.annualSalaryMin)),
-      salary_max: annualToMonthly(sane(raw.annualSalaryMax)),
-      salary_currency:
-        String(raw.salaryCurrency ?? "USD")
-          .slice(0, 3)
-          .toUpperCase() || "USD",
-      location: truncate(String(raw.jobGeo ?? "Remote"), 120),
-      job_type: "remote",
-      employment_type: inferEmploymentType(types.join(" ")),
-      industry: industries[0] ? truncate(industries[0], 60) : null,
-      company_name: truncate(String(raw.companyName ?? "Unknown company"), 120),
-      company_logo_url: raw.companyLogo ? String(raw.companyLogo) : null,
-      status: "draft",
-      published_at: isoDate(raw.pubDate),
-    };
-  });
+  const jobs: NormalisedJob[] = [];
+  // Prefer internships/part-time, then entry-level full-time/contract.
+  for (const url of jobicyQueries(PER_SOURCE_LIMIT)) {
+    const payload = (await fetchJson(url)) as { jobs?: JobicyRaw[]; success?: boolean };
+    if (payload.success === false || !Array.isArray(payload.jobs)) {
+      throw new Error("Jobicy returned an unexpected response");
+    }
+    for (const raw of payload.jobs) {
+      const job = mapJobicy(raw, stripHtml, extractRequirements);
+      if (job) jobs.push(job);
+    }
+  }
+  return [...new Map(jobs.map((job) => [job.external_id, job])).values()].slice(0, PER_SOURCE_LIMIT);
 }
 
 /**
@@ -421,6 +398,23 @@ serve(async (req: Request) => {
     );
   }
 
+  let input: { source?: string; dryRun?: boolean } = {};
+  try {
+    const body = await req.text();
+    if (body.trim()) {
+      const parsed = JSON.parse(body);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) ||
+          (parsed.source !== undefined && typeof parsed.source !== "string") ||
+          (parsed.dryRun !== undefined && typeof parsed.dryRun !== "boolean")) {
+        return json({ error: "Expected an object with optional source and boolean dryRun" }, 400);
+      }
+      input = parsed;
+    }
+  } catch {
+    return json({ error: "Invalid JSON body" }, 400);
+  }
+  const dryRun = input.dryRun === true;
+
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceKey) {
@@ -447,14 +441,28 @@ serve(async (req: Request) => {
     },
   ];
 
+  if (input.source && !adapters.some((adapter) => adapter.name === input.source)) {
+    return json({ error: "Unknown source" }, 400);
+  }
+  if (input.source && !approvedSources.has(input.source)) {
+    return json({ error: "Source not approved" }, 403);
+  }
+  if (!dryRun) {
+    const { data, error } = await supabase.rpc("external_import_review_ready");
+    if (error || data !== true) {
+      return json({ error: "Import review guard not ready. Apply upgrade-v6-import-review.sql and upgrade-v7-import-readiness.sql before writing." }, 503);
+    }
+  }
+
   const report: Record<
     string,
-    { fetched: number; written: number; skipped?: string; error?: string }
+    { fetched: number; written: number; skipped?: string; error?: string; preview?: { title: string; company: string; location: string; url: string }[] }
   > = {};
 
   // Sequential on purpose: one slow provider shouldn't be able to starve the
   // others of the function's time budget, and the order is meaningful.
   for (const adapter of adapters) {
+    if (input.source && adapter.name !== input.source) continue;
     if (!approvedSources.has(adapter.name)) {
       report[adapter.name] = { fetched: 0, written: 0, skipped: "Source not approved" };
       continue;
@@ -471,6 +479,16 @@ serve(async (req: Request) => {
 
       if (jobs.length === 0) {
         report[adapter.name] = { fetched: 0, written: 0 };
+        continue;
+      }
+
+      if (dryRun) {
+        report[adapter.name] = {
+          fetched: jobs.length, written: 0,
+          preview: jobs.slice(0, 10).map((job) => ({
+            title: job.title, company: job.company_name, location: job.location, url: job.external_url,
+          })),
+        };
         continue;
       }
 
@@ -494,7 +512,7 @@ serve(async (req: Request) => {
       report[adapter.name] = {
         fetched: 0,
         written: 0,
-        error: String(err).slice(0, 200),
+        error: err instanceof Error && /^(Jobicy returned an unexpected response|Adzuna credentials unavailable|Only Singapore is supported by this beta adapter|\d{3} )/.test(err.message) ? err.message.slice(0, 200) : "Provider request failed; check function logs and provider availability.",
       };
     }
   }
@@ -512,6 +530,7 @@ serve(async (req: Request) => {
   return json({
     ok,
     ran_at: new Date().toISOString(),
+    dry_run: dryRun,
     total_written: written,
     closed_stale: closed,
     sources: report,
