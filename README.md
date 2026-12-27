@@ -130,7 +130,7 @@ See [website beta development log](docs/website-beta.md) for the redesign and ch
 3. New query → paste `supabase/upgrade-v2.sql` → **Run**. This adds real-job ingestion support,
    the resume AI fields, and match scoring.
 4. New query → paste `supabase/upgrade-v3-applications.sql` → **Run** after backing up and testing on staging. Separates private saves from internal applications.
-5. Apply `supabase/upgrade-v4-resume-privacy.sql` then `supabase/upgrade-v5-beta-auth.sql`.
+5. Apply `supabase/upgrade-v4-resume-privacy.sql` then `supabase/upgrade-v5-beta-auth.sql`, then `supabase/upgrade-v6-import-review.sql`.
 6. For disposable local/staging databases only, run `supabase/seed.sql`. Never use the shared demo passwords in production.
 7. Go to **Settings → API** and copy:
    - **Project URL**
@@ -162,6 +162,12 @@ Or create your own account — the sign-up form asks which role you want.
 
 ---
 
+## External jobs and applications
+
+The discovery deck shows a single active card. Drag deliberately left to skip or right to save an external job (or confirm an internal application). Buttons are locked during the transition and server response.
+
+Approved external listings have an **Apply on [provider]** link that opens the source's original listing without submitting an application. Imported listings are private drafts until reviewed. See [the job aggregation plan](docs/job-aggregation.md) for provider terms, approval and rollout.
+
 ## Real job openings
 
 Jobs come from two places: **employers posting inside the app**, and **an ingestion function
@@ -185,7 +191,7 @@ Imports are disabled by default. Do not enable a provider until its redistributi
 attribution, eligibility/moderation, data-retention and login-gating requirements
 have been reviewed. Set the server-only `INGEST_APPROVED_SOURCES` allowlist only
 after approval, and use a staging database first. See [DEPLOY.md](supabase/DEPLOY.md).
-Existing global expiry cleanup is skipped unless all sources successfully import;
+Automatic global expiry cleanup is disabled for limited search feeds;
 source-specific expiry checks still need implementation.
 
 > **Why not LinkedIn or Indeed?** Both forbid scraping in their terms, actively block it, and

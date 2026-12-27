@@ -23,6 +23,7 @@ interface SwipeCardProps {
   onSwiped: (direction: SwipeDirection) => void;
   onTap: () => void;
   onCancel: () => void;
+  onDecisionStart: () => boolean;
   command?: SwipeCommand | null;
 }
 
@@ -33,6 +34,7 @@ export function SwipeCard({
   onSwiped,
   onTap,
   onCancel,
+  onDecisionStart,
   command,
 }: SwipeCardProps) {
   const { ref, handlers, flyOut } = useSwipeCard({
@@ -40,6 +42,7 @@ export function SwipeCard({
     onSwiped,
     onTap,
     beforeSwipe: (direction) => {
+      if (!onDecisionStart()) return false;
       if (direction !== "right" || job.is_external) return true;
       const confirmed = window.confirm(
         `Apply for ${job.title} at ${job.company_name}? Your saved resume (if any) and candidate profile will be shared with this employer.`,

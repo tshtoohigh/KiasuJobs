@@ -34,3 +34,29 @@ test("direct preview route works without backend and has no live submissions", a
   await page.getByRole("link",{name:"Back to home"}).click();
   await expect(page).toHaveURL(/\/$/);
 });
+
+test("one swipe or rapid button press moves exactly one sample", async ({page}) => {
+  await page.goto("/preview");
+  const card=page.getByTestId("demo-swipe-card");
+  await expect(card).toBeVisible();
+  const box=await card.boundingBox();
+  if(!box) throw Error("Missing demo swipe card");
+  // A vertical drag must never decide a role.
+  await page.mouse.move(box.x+box.width/2,box.y+35);
+  await page.mouse.down();
+  await page.mouse.move(box.x+box.width/2+5,box.y+120,{steps:8});
+  await page.mouse.up();
+  await expect(page.getByRole("heading",{name:"Digital Design Intern"})).toBeVisible();
+  // One horizontal swipe -> exactly the next job.
+  await page.mouse.move(box.x+box.width*.2,box.y+45);
+  await page.mouse.down();
+  await page.mouse.move(box.x+box.width*.8,box.y+48,{steps:10});
+  await page.mouse.up();
+  await expect(page.getByRole("heading",{name:"Library Assistant"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Skip",exact:true})).toBeEnabled();
+  // Two clicks in the same input burst should not skip two roles.
+  await page.getByRole("button",{name:"Skip",exact:true}).evaluate((button:HTMLButtonElement)=>{button.click();button.click();});
+  await expect(page.getByRole("heading",{name:"Software Engineering Intern"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Skip",exact:true})).toBeEnabled();
+  await expect(page.getByRole("heading",{name:"Software Engineering Intern"})).toBeVisible();
+});

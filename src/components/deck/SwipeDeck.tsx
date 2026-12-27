@@ -1,6 +1,7 @@
-import { Bookmark, Check, ChevronUp, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Bookmark, Check, ChevronUp, ExternalLink, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { safeExternalJobUrl, providerName } from "@/lib/externalJobs";
 import { cn } from "@/lib/cn";
 import { formatEmploymentType, formatLocation, formatSalaryRange } from "@/lib/types";
 import type { JobFeedItem, SwipeDirection } from "@/lib/types";
@@ -10,8 +11,7 @@ import { EmptyState, ErrorNotice, Spinner } from "../ui";
 import { JobDetailsModal } from "./JobDetailsModal";
 import { SwipeCard, type SwipeCommand } from "./SwipeCard";
 
-/** How many cards are mounted at once. Two are visible; the third pre-renders. */
-const VISIBLE_CARDS = 3;
+// A single visible card avoids stacked cards looking like multiple swipes.
 
 export function SwipeDeck({ seekerId }: { seekerId: string }) {
   const queue = useJobQueue((state) => state.queue);
@@ -26,6 +26,8 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
   const initialise = useJobQueue((state) => state.initialise);
   const commitSwipe = useJobQueue((state) => state.commitSwipe);
 
+  const lock = useRef<{jobId:string;generation:number} | null>(null);
+  const [transitioning, setTransitioning] = useState(false);
   const [command, setCommand] = useState<SwipeCommand | null>(null);
   const [detailsJob, setDetailsJob] = useState<JobFeedItem | null>(null);
 
@@ -47,10 +49,31 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
   );
 
   const topJobId = queue[0]?.id;
+  const release = useCallback(() => {
+    lock.current = null;
+    setTransitioning(false);
+    setCommand(null);
+  }, []);
+  // Keep all controls locked through the animation, server response and a
+  // brief cooldown. A queued repeat click cannot decide the next job.
+  useEffect(() => {
+    if (!lock.current || lock.current.generation === generation || isCommitting) return;
+    const timeout = window.setTimeout(release, 260);
+    return () => window.clearTimeout(timeout);
+  }, [generation, isCommitting, release]);
+
+  const beginDecision = useCallback(() => {
+    if (busy || !topJobId) return false;
+    if (lock.current) return lock.current.jobId === topJobId && lock.current.generation === generation;
+    lock.current = {jobId:topJobId,generation};
+    setTransitioning(true);
+    return true;
+  }, [busy, generation, topJobId]);
+
   const triggerSwipe = useCallback((direction: SwipeDirection) => {
-    if (busy || !topJobId) return;
+    if (lock.current || !beginDecision() || !topJobId) return;
     setCommand({ direction, nonce: Date.now(), jobId: topJobId, generation });
-  }, [busy, topJobId, generation]);
+  }, [beginDecision, topJobId, generation]);
 
   // Keyboard support: genuinely useful on desktop, and free accessibility.
   useEffect(() => {
@@ -89,7 +112,8 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
     );
   }
 
-  const visible = queue.slice(0, VISIBLE_CARDS);
+  const visible = queue.slice(0, 1);
+  const originalUrl = queue[0].is_external ? safeExternalJobUrl(queue[0].external_url) : null;
 
   return (
     <div className="discovery-grid">
@@ -100,12 +124,13 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
           <SwipeCard
             key={`${job.id}:${generation}`}
             job={job}
-            isTop={index === 0 && !busy}
+            isTop={index === 0 && !busy && (!transitioning || lock.current?.generation === generation)}
             depth={index}
             command={index === 0 && command?.jobId === job.id && command.generation === generation ? command : null}
             onSwiped={(direction) => handleSwiped(direction, job.id)}
-            onCancel={() => setCommand(null)}
-            onTap={() => setDetailsJob(job)}
+            onCancel={release}
+            onDecisionStart={beginDecision}
+            onTap={() => { if (!lock.current) setDetailsJob(job); }}
           />
         ))}
       </div>
@@ -113,7 +138,7 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
       <div className="flex items-start justify-center gap-6 py-5 sm:gap-8">
         <ControlButton
           label="Skip"
-          disabled={busy}
+          disabled={busy || transitioning}
           tone="skip"
           onClick={() => triggerSwipe("left")}
           ariaLabel="Skip this job"
@@ -123,7 +148,7 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
 
         <ControlButton
           label="Details"
-          disabled={busy}
+          disabled={busy || transitioning}
           tone="neutral"
           onClick={() => setDetailsJob(queue[0] ?? null)}
           ariaLabel="Show the full job description"
@@ -133,7 +158,7 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
 
         <ControlButton
           label={queue[0]?.is_external ? "Save" : "Apply"}
-          disabled={busy}
+          disabled={busy || transitioning}
           tone="apply"
           onClick={() => triggerSwipe("right")}
           ariaLabel={queue[0]?.is_external ? "Save this external job" : "Apply to this job"}
@@ -142,6 +167,7 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
         </ControlButton>
       </div>
 
+      {originalUrl && !busy && !transitioning && <a href={originalUrl} target="_blank" rel="noopener noreferrer" className="site-button site-button-primary mb-4 w-full"><ExternalLink size={18}/> Apply on {providerName(queue[0].source)}</a>}
       {isCommitting && <p role="status" className="text-center text-xs text-muted">Saving your decision…</p>}
       {error && <ErrorNotice message={error} />}
       </section>
@@ -155,7 +181,7 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
         <h3>About the role</h3>
         <p className="whitespace-pre-line leading-relaxed text-muted">{queue[0].description}</p>
         {queue[0].requirements.length > 0 && <><h3>Requirements</h3><ul className="requirements-list">{queue[0].requirements.map((r,i)=><li key={i}><Check size={15}/>{r}</li>)}</ul></>}
-        <p className="mt-4 rounded-xl border border-border p-3 text-sm text-muted">{queue[0].is_external ? "External listing: save it and apply on the original portal." : "Direct listing: confirm before submitting your profile and any attached résumé."}</p>
+        <p className="mt-4 rounded-xl border border-border p-3 text-sm text-muted">{queue[0].is_external ? "External listing: apply on the original portal, or save it for later." : "Direct listing: confirm before submitting your profile and any attached résumé."}</p>
       </aside>
       <JobDetailsModal
         job={detailsJob?.id === topJobId && !busy ? detailsJob : null}

@@ -37,7 +37,7 @@ export function SetupNotice() {
         </Step>
         <Step n={2}>
           In your project, open <Code>SQL Editor</Code> and run the contents of{" "}
-          <Code>supabase/schema.sql</Code>, then the v2–v5 upgrades in <Code>supabase/DEPLOY.md</Code>. Only seed a disposable development database.
+          <Code>supabase/schema.sql</Code>, then the v2–v6 upgrades in <Code>supabase/DEPLOY.md</Code>. Only seed a disposable development database.
         </Step>
         <Step n={3}>
           Go to <Code>Settings → API</Code> and copy your{" "}

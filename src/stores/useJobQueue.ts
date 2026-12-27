@@ -15,6 +15,7 @@ interface JobQueueState {
   exhausted: boolean;
   error: string | null;
   appliedCount: number;
+  decidedIds: string[];
   initialise: (force?: boolean, seekerId?: string) => Promise<void>;
   refillIfNeeded: () => Promise<void>;
   commitSwipe: (direction: SwipeDirection, seekerId: string, jobId: string, generation: number) => void;
@@ -24,7 +25,7 @@ interface JobQueueState {
 const initialState = {
   queue: [] as JobFeedItem[], seekerId: null as string | null,
   isLoading: false, isRefilling: false, isCommitting: false,
-  exhausted: false, error: null as string | null, appliedCount: 0,
+  exhausted: false, error: null as string | null, appliedCount: 0, decidedIds: [] as string[],
 };
 
 export const useJobQueue = create<JobQueueState>((set, get) => ({
@@ -41,9 +42,10 @@ export const useJobQueue = create<JobQueueState>((set, get) => ({
     const generation = state.generation + 1;
     set({ generation, isLoading: true, isRefilling: false, error: null, exhausted: false });
     try {
-      const jobs = await fetchJobFeed([], FEED_CONFIG.pageSize);
+      const jobs = await fetchJobFeed(state.decidedIds, FEED_CONFIG.pageSize);
       if (get().generation !== generation) return;
-      set({ queue: jobs, isLoading: false, exhausted: jobs.length === 0 });
+      const unique = [...new Map(jobs.filter(j=>!get().decidedIds.includes(j.id)).map(j=>[j.id,j])).values()];
+      set({ queue: unique, isLoading: false, exhausted: unique.length === 0 });
     } catch (error) {
       if (get().generation !== generation) return;
       set({ isLoading: false, error: describeSupabaseError(error, "Could not load jobs.") });
@@ -56,12 +58,12 @@ export const useJobQueue = create<JobQueueState>((set, get) => ({
         queue.length > FEED_CONFIG.refillThreshold) return;
     set({ isRefilling: true });
     try {
-      const jobs = await fetchJobFeed(queue.map((job) => job.id), FEED_CONFIG.pageSize);
+      const jobs = await fetchJobFeed([...queue.map((job) => job.id), ...get().decidedIds], FEED_CONFIG.pageSize);
       if (get().generation !== generation) return;
       set((state) => {
-        const held = new Set(state.queue.map((job) => job.id));
-        return { queue: [...state.queue, ...jobs.filter((job) => !held.has(job.id))],
-          isRefilling: false, exhausted: jobs.length === 0 };
+        const held = new Set([...state.queue.map((job) => job.id), ...state.decidedIds]);
+        const fresh=jobs.filter(job=>{ if(held.has(job.id)) return false; held.add(job.id); return true; });
+        return { queue: [...state.queue, ...fresh], isRefilling: false, exhausted: fresh.length === 0 };
       });
     } catch (error) {
       if (get().generation !== generation) return;
@@ -87,7 +89,7 @@ export const useJobQueue = create<JobQueueState>((set, get) => ({
         else await applyToJob(card.id);
 
         if (get().generation !== writeGeneration) return;
-        set((s) => ({ isCommitting: false,
+        set((s) => ({ isCommitting: false, decidedIds: [...s.decidedIds, card.id].slice(-500),
           appliedCount: s.appliedCount + (direction === "right" && !card.is_external ? 1 : 0) }));
         if (direction === "right") {
           showToast(card.is_external

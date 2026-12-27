@@ -1,5 +1,6 @@
-import { X } from "lucide-react";
+import { ExternalLink, X } from "lucide-react";
 import { useEffect } from "react";
+import { safeExternalJobUrl, providerName } from "@/lib/externalJobs";
 
 import {
   formatEmploymentType,
@@ -58,6 +59,7 @@ export function JobDetailsModal({
 
   const logo = job.company_logo_url ?? companyLogoUrl(job.company_logo_path);
   const sourceLabel = SOURCE_LABELS[job.source] ?? job.source;
+  const originalUrl=job.is_external ? safeExternalJobUrl(job.external_url) : null;
 
   return (
     <div
@@ -150,9 +152,10 @@ export function JobDetailsModal({
 
           <p className="mt-6 text-xs leading-relaxed text-muted-dark">
             {job.is_external
-              ? `Listed via ${sourceLabel}. Save privately, then apply on the original website from Saved jobs. No resume is sent by KiasuJobs.`
+              ? `Listed via ${sourceLabel}. Apply on the original website directly, or save privately for later. No resume is sent by KiasuJobs.`
               : `Applying sends your saved resume and profile to ${job.company_name}.`}
           </p>
+          {originalUrl && <a href={originalUrl} target="_blank" rel="noopener noreferrer" className="site-button site-button-primary mt-3 w-full"><ExternalLink size={17}/> Apply on {providerName(job.source)}</a>}
         </div>
 
         <div className="flex gap-3 border-t border-border p-4">

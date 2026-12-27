@@ -56,6 +56,9 @@ jobs:
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v5-beta-auth.sql
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v5-beta-auth.sql
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/beta-privacy.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v6-import-review.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v6-import-review.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/import-review.sql
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup

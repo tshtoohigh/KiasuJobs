@@ -1,3 +1,4 @@
+import { safeExternalJobUrl, providerName } from "@/lib/externalJobs";
 import { ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Page } from "@/components/layout/AppShell";
@@ -57,6 +58,7 @@ function SavedJobsList({ userId }: { userId: string }) {
       <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {jobs.map((job) => {
           const reported = job.self_reported_applied_at != null;
+          const originalUrl=safeExternalJobUrl(job.external_url);
           return (
             <li key={job.job_id} className="rounded-2xl border border-border bg-card p-4">
               <div className="flex items-start gap-3">
@@ -71,10 +73,10 @@ function SavedJobsList({ userId }: { userId: string }) {
               <p className="mt-2 text-sm font-semibold text-accent">{reported ? "Applied — self-reported" : "Saved — not applied"}</p>
               {job.job_status !== "published" ? (
                 <p className="mt-2 text-xs text-muted">This listing is no longer active.</p>
-              ) : job.external_url && /^https:\/\//i.test(job.external_url) ? (
-                <a href={job.external_url} target="_blank" rel="noopener noreferrer"
+              ) : originalUrl ? (
+                <a href={originalUrl} target="_blank" rel="noopener noreferrer"
                   className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-accent hover:underline">
-                  Open original listing <ExternalLink className="h-4 w-4" />
+                  Apply on {providerName(job.source)} <ExternalLink className="h-4 w-4" />
                 </a>
               ) : null}
               <div className="mt-3">

@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, Bookmark, BriefcaseBusiness, Check, MapPin, RotateCcw, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { useSwipeCard } from "@/hooks/useSwipeCard";
 import { PublicHeader } from "./WebsiteHome";
 
 // Fictional examples, intentionally isolated from all account and job APIs.
@@ -16,30 +17,32 @@ export function WebsitePreview() {
   const [saved,setSaved] = useState<string[]>([]);
   const [feedback,setFeedback] = useState("");
   const job = samples[index];
+  const decision = useRef(false);
+  const timer = useRef<number | null>(null);
+  const [busy,setBusy] = useState(false);
+  useEffect(()=>()=>{if(timer.current!==null)window.clearTimeout(timer.current)},[]);
+  function begin() {
+    if(decision.current) return false;
+    decision.current=true;setBusy(true);return true;
+  }
   function decide(save: boolean) {
     if (!job) return;
-    if (save) setSaved(previous => [...previous, job.id]);
+    if (save) setSaved(previous => previous.includes(job.id) ? previous : [...previous, job.id]);
     setFeedback(save ? `Saved ${job.title} in this demo.` : `Skipped ${job.title}.`);
     setIndex(i => i + 1);
+    timer.current=window.setTimeout(()=>{decision.current=false;setBusy(false);timer.current=null;},260);
   }
   return <div className="website">
     <PublicHeader/>
     <main className="site-main preview-main">
       <Link to="/" className="back-link"><ArrowLeft size={16}/> Back to home</Link>
-      <header className="preview-heading"><div><h1>Explore job opportunities</h1><p>Try the KiasuJobs discovery experience at your own pace.</p></div><Link to="/signup" className="site-button site-button-primary">Create account <ArrowRight size={16}/></Link></header>
+      <header className="preview-heading"><div><h1>Explore job opportunities</h1><p>Swipe left to skip, right to save, or use the buttons.</p></div><Link to="/signup" className="site-button site-button-primary">Create account <ArrowRight size={16}/></Link></header>
       <div className="website-notice"><BriefcaseBusiness size={20} className="shrink-0 text-accent"/><div><strong>Interactive demo — fictional jobs</strong><p>These examples are not real vacancies. No application, account or résumé is submitted; saved examples are lost when you leave this page.</p></div></div>
       <div className="preview-grid">
         <section className="preview-card" aria-label="Sample job">
           <div className="preview-card-top"><span>{job ? `Job ${index+1} of ${samples.length}` : "All examples viewed"}</span><span className="preview-label">Demo</span></div>
           <div className="preview-progress"><span style={{width:`${index / samples.length * 100}%`}}/></div>
-          {job ? <div className="preview-card-content">
-            <div className="flex items-center gap-3"><span className="sample-logo">{job.initials}</span><div><p className="font-bold text-white">{job.company}</p><p className="text-xs text-muted">Illustrative employer</p></div></div>
-            <h2>{job.title}</h2><p className="hero-salary">{job.pay}</p>
-            <div className="flex flex-wrap gap-2"><span className="site-chip"><MapPin size={14}/>{job.location}</span><span className="site-chip">{job.type}</span></div>
-            <p className="text-sm text-muted leading-relaxed">{job.description}</p>
-            <div className="flex flex-wrap gap-2">{job.skills.map(skill=><span key={skill} className="skill-pill">{skill}</span>)}</div>
-            <div className="preview-actions"><button type="button" className="site-button site-button-secondary" onClick={()=>decide(false)}><X size={19}/> Skip</button><button type="button" className="site-button site-button-primary" onClick={()=>decide(true)}><Bookmark size={18}/> Save example</button></div>
-          </div> : <div className="preview-card-content preview-finish"><Check size={36} className="text-accent"/><h2>You've explored all four examples.</h2><p className="text-muted">Restart to try again or create an account when the live beta is available.</p><button className="site-button site-button-secondary" onClick={()=>{setIndex(0);setSaved([]);setFeedback("Demo restarted.");}}><RotateCcw size={17}/> Restart demo</button></div>}
+          {job ? <DemoSwipeCard key={job.id} job={job} busy={busy} begin={begin} decide={decide}/> : <div className="preview-card-content preview-finish"><Check size={36} className="text-accent"/><h2>You've explored all four examples.</h2><p className="text-muted">Restart to try again or create an account when the live beta is available.</p><button className="site-button site-button-secondary" disabled={busy} onClick={()=>{setIndex(0);setSaved([]);setFeedback("Demo restarted.");}}><RotateCcw size={17}/> Restart demo</button></div>}
           <p role="status" className="preview-status">{feedback}</p>
         </section>
         <aside className="preview-side">
@@ -48,5 +51,21 @@ export function WebsitePreview() {
         </aside>
       </div>
     </main>
+  </div>;
+}
+
+function DemoSwipeCard({job,busy,begin,decide}:{job:typeof samples[number];busy:boolean;begin:()=>boolean;decide:(save:boolean)=>void}) {
+  const {ref,handlers,flyOut}=useSwipeCard({enabled:!busy,onTap:()=>{},beforeSwipe:begin,onSwiped:d=>decide(d==="right")});
+  return <div className="preview-card-content">
+    <div ref={ref} {...handlers} className="swipe-surface demo-swipe-card cursor-grab active:cursor-grabbing" data-testid="demo-swipe-card">
+      <div className="flex items-center gap-3"><span className="sample-logo">{job.initials}</span><div><p className="font-bold text-white">{job.company}</p><p className="text-xs text-muted">Illustrative employer</p></div></div>
+      <h2>{job.title}</h2><p className="hero-salary">{job.pay}</p>
+      <div className="flex flex-wrap gap-2"><span className="site-chip"><MapPin size={14}/>{job.location}</span><span className="site-chip">{job.type}</span></div>
+      <p className="text-sm text-muted leading-relaxed">{job.description}</p>
+      <div className="flex flex-wrap gap-2">{job.skills.map(skill=><span key={skill} className="skill-pill">{skill}</span>)}</div>
+      <div aria-hidden="true" className="demo-decision-stamp demo-save-stamp" style={{opacity:"var(--apply-op,0)"}}>SAVE</div>
+      <div aria-hidden="true" className="demo-decision-stamp demo-skip-stamp" style={{opacity:"var(--skip-op,0)"}}>SKIP</div>
+    </div>
+    <div className="preview-actions"><button type="button" disabled={busy} className="site-button site-button-secondary disabled:opacity-50" onClick={()=>flyOut("left")}><X size={19}/> Skip</button><button type="button" disabled={busy} className="site-button site-button-primary disabled:opacity-50" onClick={()=>flyOut("right")}><Bookmark size={18}/> Save example</button></div>
   </div>;
 }

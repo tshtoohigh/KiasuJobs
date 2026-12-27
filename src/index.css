@@ -181,3 +181,11 @@
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
 
 @media (max-width: 640px) { .public-start { display: none; } }
+
+/* A single visible, deliberate swipe. Keep the outgoing card inside its area. */
+.deck-stack { overflow: hidden; }
+.demo-swipe-card { position: relative; display:flex; flex-direction:column; gap:17px; touch-action:pan-y; }
+.preview-card { overflow:hidden; }
+.demo-decision-stamp { position:absolute; top:18px; pointer-events:none; border:2px solid currentColor; border-radius:8px; padding:6px 12px; font-weight:800; background:#121c2b; }
+.demo-save-stamp { left:16px; color:#22e88a; transform:rotate(-8deg); }
+.demo-skip-stamp { right:16px; color:#ff7388; transform:rotate(8deg); }

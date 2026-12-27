@@ -28,7 +28,8 @@ In the Supabase SQL Editor, run in this order:
 3. `upgrade-v3-applications.sql` — saved external jobs, validated application RPCs and retained closed-job history
 4. `upgrade-v4-resume-privacy.sql` — exact resume snapshots, private profiles and raw text removal
 5. `upgrade-v5-beta-auth.sql` — role immutability and draft-only employer publishing
-6. `seed.sql` — disposable local/staging demo employers and jobs only (optional)
+6. `upgrade-v6-import-review.sql` — external imports staged for review; changed listings re-reviewed
+7. `seed.sql` — disposable local/staging demo employers and jobs only (optional)
 
 On upgrade, legacy external application rows are converted to private saved jobs before removal.
 They are not marked applied: the old system could not verify an external submission. Back up first.
@@ -70,7 +71,7 @@ user. Authorisation is the `INGEST_SECRET` header instead.
 
 ### Sources
 
-All adapters are disabled unless explicitly approved in the server environment.
+All adapters are disabled unless explicitly approved in the server environment. Apply v6 before enabling any importer: external listings arrive as drafts, unchanged reviewed versions remain published, and changed versions return to review. Jobicy uses the official APAC internship/part-time feed; APAC coverage does not assure Singapore eligibility. See [job aggregation plan](../docs/job-aggregation.md).
 Before enabling any source, verify redistribution and sign-in restrictions,
 attribution, Singapore coverage, age-appropriate listing moderation, and retention
 requirements. A publicly available API does not imply permission to republish.
@@ -83,7 +84,7 @@ leave it unset for the initial beta until these checks are complete.
 | Remotive  | none | Remote tech roles            |
 | Arbeitnow | none | Global, incl. visa-sponsored |
 | Jobicy    | none | Remote, with regions         |
-| Adzuna    | free | **Real Singapore listings**  |
+| Adzuna    | key + licence for login-gated use | Singapore coverage must be confirmed |
 
 To investigate Singapore API coverage and permitted usage, start at
 [developer.adzuna.com](https://developer.adzuna.com/):

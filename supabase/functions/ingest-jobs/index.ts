@@ -75,7 +75,7 @@ interface NormalisedJob {
   industry: string | null;
   company_name: string;
   company_logo_url: string | null;
-  status: "published";
+  status: "draft";
   published_at: string;
 }
 
@@ -232,7 +232,7 @@ async function fetchRemotive(): Promise<NormalisedJob[]> {
         120,
       ),
       company_logo_url: raw.company_logo ? String(raw.company_logo) : null,
-      status: "published",
+      status: "draft",
       published_at: isoDate(raw.publication_date),
     };
   });
@@ -276,7 +276,7 @@ async function fetchArbeitnow(): Promise<NormalisedJob[]> {
         120,
       ),
       company_logo_url: null,
-      status: "published",
+      status: "draft",
       published_at: isoDate(
         typeof raw.created_at === "number"
           ? raw.created_at * 1000
@@ -288,7 +288,7 @@ async function fetchArbeitnow(): Promise<NormalisedJob[]> {
 
 async function fetchJobicy(): Promise<NormalisedJob[]> {
   const payload = (await fetchJson(
-    `https://jobicy.com/api/v2/remote-jobs?count=${PER_SOURCE_LIMIT}`,
+    `https://jobicy.com/api/jobs?count=${PER_SOURCE_LIMIT}&geo=apac&level=entry-level,junior&type=internship,part-time`,
   )) as { jobs?: Record<string, unknown>[] };
 
   return (payload.jobs ?? []).slice(0, PER_SOURCE_LIMIT).map((raw) => {
@@ -320,7 +320,7 @@ async function fetchJobicy(): Promise<NormalisedJob[]> {
       industry: industries[0] ? truncate(industries[0], 60) : null,
       company_name: truncate(String(raw.companyName ?? "Unknown company"), 120),
       company_logo_url: raw.companyLogo ? String(raw.companyLogo) : null,
-      status: "published",
+      status: "draft",
       published_at: isoDate(raw.pubDate),
     };
   });
@@ -335,10 +335,11 @@ async function fetchAdzuna(country = "sg"): Promise<NormalisedJob[]> {
   const appKey = Deno.env.get("ADZUNA_APP_KEY");
   if (!appId || !appKey) throw new Error("Adzuna credentials unavailable");
 
+  if (country.toLowerCase() !== "sg") throw new Error("Only Singapore is supported by this beta adapter");
   const url =
     `https://api.adzuna.com/v1/api/jobs/${country}/search/1` +
     `?app_id=${encodeURIComponent(appId)}&app_key=${encodeURIComponent(appKey)}` +
-    `&results_per_page=${PER_SOURCE_LIMIT}&content-type=application/json`;
+    `&results_per_page=${PER_SOURCE_LIMIT}&what_or=internship%20intern%20part-time%20graduate&content-type=application/json`;
 
   const payload = (await fetchJson(url)) as {
     results?: Record<string, unknown>[];
@@ -370,7 +371,7 @@ async function fetchAdzuna(country = "sg"): Promise<NormalisedJob[]> {
       industry: category.label ? truncate(category.label, 60) : null,
       company_name: truncate(company.display_name ?? "Unknown company", 120),
       company_logo_url: null,
-      status: "published",
+      status: "draft",
       published_at: isoDate(raw.created),
     };
   });
@@ -473,8 +474,7 @@ serve(async (req: Request) => {
         continue;
       }
 
-      // `updated_at` moves on every run, which is what close_stale_external_jobs
-      // uses to tell a live listing from a dead one.
+      // v6 preserves unchanged reviewed jobs, returns changed jobs to draft, and prevents automated publication.
       const rows = jobs.map((job) => ({
         ...job,
         employer_id: null,
@@ -499,37 +499,22 @@ serve(async (req: Request) => {
     }
   }
 
-  // Do not retire listings when any source is disabled or failing. The
-  // existing global cleanup cannot distinguish provider outages from expiry.
-  // Source-specific expiry checks are a separate follow-up.
-  let closed = 0;
-  let cleanupError: string | undefined;
-  if (adapters.every(({ name }) => {
-    const result = report[name];
-    return result && !result.error && !result.skipped && result.written > 0;
-  })) {
-    try {
-      const { data, error } = await supabase.rpc("close_stale_external_jobs");
-      if (error) throw error;
-      closed = typeof data === "number" ? data : 0;
-    } catch (error) {
-      cleanupError = String(error).slice(0, 200);
-    }
-  }
+  // A limited search page is not proof of expiry. Leave closure to verified
+  // provider status checks or manual review instead of global stale cleanup.
+  const closed = 0;
 
   const written = Object.values(report).reduce(
     (sum, entry) => sum + entry.written,
     0,
   );
 
-  const ok = !cleanupError && !Object.values(report).some((entry) => entry.error);
+  const ok = !Object.values(report).some((entry) => entry.error);
   return json({
     ok,
     ran_at: new Date().toISOString(),
     total_written: written,
     closed_stale: closed,
     sources: report,
-    cleanup_error: cleanupError,
     note: Deno.env.get("ADZUNA_APP_ID")
       ? undefined
       : "Adzuna credentials unavailable; verify source rights and country coverage before enabling.",
