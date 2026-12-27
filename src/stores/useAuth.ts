@@ -53,6 +53,12 @@ export const useAuth = create<AuthState>((set, get) => ({
   init: () => {
     let active = true;
     let generation = 0;
+    const timeout = window.setTimeout(() => {
+      if (active && get().initialising) {
+        generation++;
+        set({ initialising: false, authError: true });
+      }
+    }, 15000);
     set({ initialising: true, authError: false });
     // Supabase emits INITIAL_SESSION. Defer database calls until the auth
     // callback exits so they do not contend for its session lock.
@@ -85,7 +91,7 @@ export const useAuth = create<AuthState>((set, get) => ({
         }
       }, 0);
     });
-    return () => { active = false; data.subscription.unsubscribe(); };
+    return () => { active = false; window.clearTimeout(timeout); data.subscription.unsubscribe(); };
   },
 
   signInWithEmail: async (email, password) => {

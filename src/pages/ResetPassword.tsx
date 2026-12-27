@@ -25,7 +25,7 @@ export function ResetPassword() {
       setError("Could not reset your password. Request a new link and try again.");
     } finally { setBusy(false); }
   };
-  return <div className="mx-auto flex h-full max-w-md flex-col justify-center gap-3 p-6">
+  return <div className="mx-auto my-8 flex w-full max-w-xl flex-col gap-3 rounded-2xl border border-border bg-card p-6 sm:p-9">
     <h1 className="text-2xl font-bold">Reset password</h1>
     {!session ? <p className="text-muted">This link is invalid or expired. Request a new link from sign in.</p> : <>
       {error ? <ErrorNotice message={error} /> : null}

@@ -10,6 +10,8 @@ on:
       - 'vercel.json'
       - 'public/**'
       - 'index.html'
+      - 'tests/**'
+      - 'playwright.config.ts'
       - '.github/workflows/database-smoke.yml'
   push:
     branches: ['phase1-foundation']
@@ -67,3 +69,7 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: npm run build
+      - name: Install browser for website smoke tests
+        run: npx playwright install --with-deps chromium
+      - name: Test website on desktop and mobile
+        run: npm run test:web

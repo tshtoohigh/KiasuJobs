@@ -31,7 +31,7 @@ export function RoleSelect() {
   };
 
   return (
-    <div className="mx-auto flex h-full max-w-md flex-col justify-center gap-6 p-6">
+    <div className="mx-auto my-8 flex w-full max-w-xl flex-col gap-6 rounded-2xl border border-border bg-card p-6 sm:p-9">
       <div>
         <h1 className="text-2xl font-extrabold text-white">
           How will you use KiasuJobs?
@@ -47,7 +47,7 @@ export function RoleSelect() {
       <div className="flex flex-col gap-3">
         <RoleChoice
           title="I'm job hunting"
-          description="Swipe through roles and apply in one gesture."
+          description="Discover roles and choose when to apply."
           selected={role === "seeker"}
           onClick={() => setRole("seeker")}
         />

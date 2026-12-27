@@ -10,7 +10,7 @@ export function SetupNotice() {
       <div>
         <h1 className="text-2xl font-extrabold text-accent">KiasuJobs</h1>
         <p className="mt-1 text-muted">
-          Two minutes of setup and you're swiping.
+          Connect a development database to enable live accounts.
         </p>
       </div>
 
@@ -37,8 +37,7 @@ export function SetupNotice() {
         </Step>
         <Step n={2}>
           In your project, open <Code>SQL Editor</Code> and run the contents of{" "}
-          <Code>supabase/schema.sql</Code>, then <Code>supabase/seed.sql</Code>{" "}
-          for demo jobs.
+          <Code>supabase/schema.sql</Code>, then the v2–v5 upgrades in <Code>supabase/DEPLOY.md</Code>. Only seed a disposable development database.
         </Step>
         <Step n={3}>
           Go to <Code>Settings → API</Code> and copy your{" "}

@@ -2,8 +2,7 @@
 
 Swipe-based job discovery. One job per card — swipe right to save an external listing or confirm a direct application. Swipe left to skip.
 
-Built the same way as RS Finance: a **Vite + React web app** that runs in your browser, wrapped with
-**Capacitor** when you want an Android APK.
+KiasuJobs is a **website-first React + Vite platform** for student job discovery in Singapore. The responsive browser experience is the primary beta release; a native Android app can be developed later using the existing Capacitor wrapper.
 
 ```
 src/          the app
@@ -15,7 +14,9 @@ landing/      optional Next.js marketing page (separate, self-contained)
 
 ## Run the web app locally (localhost)
 
-This runs the actual KiasuJobs application (not the separate marketing page or Android APK).
+This runs the redesigned KiasuJobs website (not the separate legacy marketing project or Android APK).
+
+**Try it without Supabase:** start the frontend, open `http://localhost:5173`, then choose **Explore the demo** (or visit `/preview`). The demo uses clearly fictional roles and session-only saves; no account, résumé or applications are submitted. For real sign-in and job listings, configure the development database below.
 
 ### 1. Prerequisites
 
@@ -79,7 +80,7 @@ VITE_GOOGLE_AUTH=false
 
 Follow [Connect Supabase](#connect-supabase-one-time-setup) below to initialize the database and apply the migrations in order. Do not use a production database or administrative key for local testing. Keep `.env.local` out of Git.
 
-You can start the frontend without these values to see the setup screen, but login, job discovery and applications require a configured database.
+You can start the frontend without these values to use the homepage and interactive demo. Live login, actual job discovery and applications require a configured database.
 
 ### 5. Start the web app
 
@@ -106,11 +107,21 @@ Open the local URL shown in the terminal (normally [http://localhost:4173](http:
 | --- | --- |
 | `npm` is not recognized | Install Node.js and reopen the terminal. |
 | `package.json` not found | Run commands from the KiasuJobs repository root, not the `landing/` folder. |
-| Supabase setup screen | Check `.env.local` and restart the dev server. |
+| Live accounts not connected | Check `.env.local` and restart the dev server; the demo still works. |
 | Cannot sign in or load jobs | Confirm database migrations, correct public keys, network access and email confirmation. |
 | Browser cannot connect | Keep Vite running and use the Local URL printed in the terminal. |
 
 For phone testing, see [Testing on your phone over Wi-Fi](#testing-on-your-phone-over-wi-fi).
+
+## Website beta and testers
+
+- Desktop and mobile use the same responsive website.
+- Demo mode is for usability feedback, not real job applications.
+- To let other people test from their own devices, deploy the repository root to a web host such as Vercel (the build command is `npm run build`, output directory `dist`). Localhost only works on your computer.
+- Configure the approved staging Supabase project, authentication redirect URLs, privacy and account handling, and student-appropriate listing moderation before enabling real accounts. Do not share secret keys or use demo credentials in production.
+- Browser regression tests: `npx playwright install chromium`, then `npm run test:web` (runs the built website in desktop and mobile Chromium).
+
+See [website beta development log](docs/website-beta.md) for the redesign and changed files.
 
 ## Connect Supabase (one-time setup)
 

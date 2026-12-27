@@ -98,6 +98,7 @@ export function SeekerProfile() {
 
       {error ? <ErrorNotice message={error} /> : null}
 
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       {userId ? (
         <div className="mb-4">
           <ResumePanel
@@ -150,6 +151,7 @@ export function SeekerProfile() {
           Save preferences
         </Button>
       </Card>
+      </div>
 
       <Button variant="ghost" onClick={() => void signOut()} full>
         <LogOut className="h-4 w-4" />

@@ -60,6 +60,7 @@ export function SwipeCard({
 
   return (
     <div
+      aria-hidden={!isTop}
       className="absolute inset-0"
       style={{
         // Cards behind the top one sit slightly smaller and lower.

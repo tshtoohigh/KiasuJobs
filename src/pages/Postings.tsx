@@ -95,12 +95,12 @@ export function Postings() {
       {postings.length === 0 ? (
         <EmptyState
           title="No postings yet"
-          message="Post your first role and it appears in candidates' decks straight away."
+          message="Create your first draft for review. Approved roles appear in candidate decks."
           actionLabel="Post a job"
           onAction={() => navigate("/new-job")}
         />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {postings.map((posting) => (
             <li key={posting.id}>
               <button

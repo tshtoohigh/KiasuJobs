@@ -71,7 +71,7 @@ function ApplicationsList({ userId }: { userId: string }) {
           message="Head to Discover and swipe right on a role you want. Confirm an internal application to see it here. External jobs are in Saved jobs."
         />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {applications.map((application) => (
             <li key={application.id}>
               <ApplicationRow application={application} />

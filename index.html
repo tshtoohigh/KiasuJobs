@@ -18,7 +18,7 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="/icons/icon-192.svg" />
 
-    <title>KiasuJobs — Swipe right to apply</title>
+    <title>KiasuJobs — Student job discovery</title>
     <meta
       name="description"
       content="Discover student-friendly jobs, save external listings, and choose when to apply."
@@ -28,7 +28,7 @@
       /* Prevent overscroll bounce on iOS */
       html,
       body {
-        overscroll-behavior: none;
+        overscroll-behavior-x: none;
       }
       /* Safe area padding for notched phones */
       body {
@@ -37,7 +37,7 @@
       }
       /* The deck drags horizontally, so never let the browser hijack it */
       .swipe-surface {
-        touch-action: none;
+        touch-action: pan-y;
         -webkit-user-select: none;
         user-select: none;
       }

@@ -1,6 +1,6 @@
 import { Bookmark, Briefcase, ListChecks, Plus, User } from "lucide-react";
 import { useEffect } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import { AppShell, type NavItem } from "@/components/layout/AppShell";
 import { ToastHost } from "@/components/ToastHost";
@@ -22,6 +22,8 @@ import { RoleSelect } from "@/pages/RoleSelect";
 import { SavedJobs } from "@/pages/SavedJobs";
 import { SeekerProfile } from "@/pages/SeekerProfile";
 import { SetupNotice } from "@/pages/SetupNotice";
+import { WebsiteHome, PublicHeader } from "@/pages/WebsiteHome";
+import { WebsitePreview } from "@/pages/WebsitePreview";
 
 const SEEKER_NAV: NavItem[] = [
   { to: "/", label: "Discover", icon: <Briefcase className="h-5 w-5" /> },
@@ -51,6 +53,7 @@ export function App() {
   const init = useAuth((state) => state.init);
   const role = useAuth((state) => state.appUser?.role ?? null);
   const stage = useAuthStage();
+  const location = useLocation();
   const userId = useAuth((state) => state.session?.user.id);
 
   useEffect(() => {
@@ -58,31 +61,38 @@ export function App() {
     if (isSupabaseConfigured) return init();
   }, [init]);
 
-  // Nothing works until the Supabase keys are filled in, so say so plainly
-  // rather than failing with a network error on every screen.
-  if (!isSupabaseConfigured) return <SetupNotice />;
+  // Preview never creates a session or accesses real data.
+  if (location.pathname === "/preview") return <WebsitePreview />;
+  if (!isSupabaseConfigured) {
+    if (location.pathname === "/signin" || location.pathname === "/signup") return <div className="website"><PublicHeader/><div className="site-main preview-main"><div className="website-notice"><div><strong>Live accounts are not connected yet</strong><p>You can still explore the interactive demo, which uses fictional jobs.</p></div></div><Link className="site-button site-button-primary mt-5" to="/preview">Explore the demo</Link>{import.meta.env.DEV && <SetupNotice />}</div></div>;
+    return <WebsiteHome />;
+  }
 
   if (stage === "loading") {
     return (
-      <div className="flex h-full items-center justify-center bg-bg">
+      <div className="flex min-h-screen items-center justify-center bg-bg">
         <Spinner label="Starting KiasuJobs…" />
       </div>
     );
   }
 
-  if (window.location.pathname === "/reset-password") return <ResetPassword />;
-  if (stage === "error") return <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
+  if (location.pathname === "/reset-password") return <ResetPassword />;
+  if (stage === "error") return <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
     <h1 className="text-xl font-bold">Could not load your account</h1>
     <p className="text-muted">Check your connection and try again.</p>
     <button className="text-accent font-semibold" onClick={() => window.location.reload()}>Try again</button>
-    <button className="text-muted" onClick={() => void useAuth.getState().signOut()}>Sign out</button>
+    <button className="text-muted" onClick={() => void useAuth.getState().signOut().catch(() => window.location.reload())}>Sign out</button>
+    <Link to="/preview" className="site-button site-button-secondary">Explore the demo instead</Link>
   </div>;
 
   if (stage === "signed-out") {
     return (
       <>
         <Routes>
-          <Route path="/*" element={<Login />} />
+          <Route path="/" element={<WebsiteHome />} />
+          <Route path="/signin" element={<Login key="signin" initialMode="signin" />} />
+          <Route path="/signup" element={<Login key="signup" initialMode="signup" />} />
+          <Route path="*" element={<Navigate to="/signin" replace />} />
         </Routes>
         <ToastHost />
       </>

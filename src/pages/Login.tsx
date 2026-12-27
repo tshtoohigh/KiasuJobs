@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ArrowRight, ShieldCheck } from "lucide-react";
+import { PublicHeader } from "./WebsiteHome";
 
 import { Button, ErrorNotice, Field } from "@/components/ui";
 import { describeSupabaseError, isGoogleEnabled, supabase } from "@/lib/supabase";
@@ -8,16 +11,17 @@ import type { UserRole } from "@/lib/types";
 import { RoleChoice } from "./RoleSelect";
 
 /** Combined sign-in / sign-up screen. */
-export function Login() {
+export function Login({ initialMode = "signin" }: { initialMode?: "signin" | "signup" }) {
+  const [params] = useSearchParams();
   const signInWithEmail = useAuth((state) => state.signInWithEmail);
   const signUpWithEmail = useAuth((state) => state.signUpWithEmail);
   const signInWithGoogle = useAuth((state) => state.signInWithGoogle);
 
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup">(initialMode);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<UserRole>("seeker");
+  const [role, setRole] = useState<UserRole>(params.get("role") === "employer" ? "employer" : "seeker");
 
   const [busy, setBusy] = useState<"email" | "google" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +29,7 @@ export function Login() {
   const [confirmSent, setConfirmSent] = useState(false);
 
   const submit = async () => {
+    if (busy) return;
     setError(null);
 
     if (mode === "signup") {
@@ -104,15 +109,12 @@ export function Login() {
   }
 
   return (
-    <div className="mx-auto flex h-full max-w-md flex-col justify-center overflow-y-auto p-6">
-      <div className="mb-8">
-        <h1 className="text-4xl font-extrabold tracking-tight text-accent">
-          KiasuJobs
-        </h1>
-        <p className="mt-2 text-lg leading-snug text-muted">
-          Swipe to discover student-friendly jobs. Save or apply when you're ready.
-        </p>
-      </div>
+    <div className="auth-layout">
+      <PublicHeader/>
+      <main className="auth-body">
+        <section className="auth-story"><span className="site-kicker"><ShieldCheck size={16}/> Student-first job discovery</span><h2>Good opportunities start here.</h2><p>Find your next internship, part-time role or first job. Save listings and decide when you're ready to apply.</p><Link to="/preview" className="mt-6 inline-flex items-center gap-2 text-accent font-semibold">Explore the demo <ArrowRight size={17}/></Link></section>
+        <section className="auth-form">
+          <div className="mb-6"><h1>{mode === "signup" ? "Create your account" : "Welcome back"}</h1><p className="mt-2 text-sm text-muted">{mode === "signup" ? "Choose how you want to use KiasuJobs." : "Sign in to your KiasuJobs account."}</p></div>
 
       {error ? <ErrorNotice message={error} /> : null}
 
@@ -211,7 +213,8 @@ export function Login() {
           {mode === "signup" ? "Sign in" : "Create one"}
         </button>
       </p>
-
+        </section>
+      </main>
     </div>
   );
 }

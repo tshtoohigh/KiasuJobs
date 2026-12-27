@@ -2,6 +2,7 @@ import { Bookmark, Check, ChevronUp, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { cn } from "@/lib/cn";
+import { formatEmploymentType, formatLocation, formatSalaryRange } from "@/lib/types";
 import type { JobFeedItem, SwipeDirection } from "@/lib/types";
 import { useJobQueue } from "@/stores/useJobQueue";
 
@@ -19,6 +20,7 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
   const activeSeekerId = useJobQueue((state) => state.seekerId);
   const isCommitting = useJobQueue((state) => state.isCommitting);
   const busy = isLoading || isCommitting || activeSeekerId !== seekerId;
+  const isRefilling = useJobQueue((state) => state.isRefilling);
   const error = useJobQueue((state) => state.error);
   const exhausted = useJobQueue((state) => state.exhausted);
   const initialise = useJobQueue((state) => state.initialise);
@@ -53,15 +55,15 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
   // Keyboard support: genuinely useful on desktop, and free accessibility.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (detailsJob || event.repeat || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return; // the modal owns the keyboard while it's open
-      if (event.key === "ArrowLeft") triggerSwipe("left");
-      if (event.key === "ArrowRight") triggerSwipe("right");
+      if (detailsJob || event.repeat || event.altKey || event.ctrlKey || event.metaKey || (event.target instanceof HTMLElement && (event.target.closest("input, textarea, select, button, a, [contenteditable]")))) return; // the modal owns the keyboard while it's open
+      if (event.key === "ArrowLeft") { event.preventDefault(); triggerSwipe("left"); }
+      if (event.key === "ArrowRight") { event.preventDefault(); triggerSwipe("right"); }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [detailsJob, triggerSwipe]);
 
-  if (activeSeekerId !== seekerId || ((isLoading || isCommitting) && queue.length === 0))
+  if (activeSeekerId !== seekerId || ((isLoading || isCommitting || isRefilling) && queue.length === 0))
     return <Spinner label="Finding jobs for you…" />;
 
   if (error && queue.length === 0) {
@@ -90,8 +92,10 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
   const visible = queue.slice(0, VISIBLE_CARDS);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative mx-auto w-full max-w-md flex-1 px-4">
+    <div className="discovery-grid">
+      <section className="deck-panel" aria-label="Job discovery cards">
+      <div className="deck-header"><span>Recommended for you</span><span className="text-xs text-muted">{queue.length} in queue</span></div>
+      <div className="deck-stack">
         {visible.map((job, index) => (
           <SwipeCard
             key={`${job.id}:${generation}`}
@@ -106,7 +110,7 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
         ))}
       </div>
 
-      <div className="flex items-start justify-center gap-8 py-5">
+      <div className="flex items-start justify-center gap-6 py-5 sm:gap-8">
         <ControlButton
           label="Skip"
           disabled={busy}
@@ -139,6 +143,20 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
       </div>
 
       {isCommitting && <p role="status" className="text-center text-xs text-muted">Saving your decision…</p>}
+      {error && <ErrorNotice message={error} />}
+      </section>
+      <aside className="web-panel live-job-details">
+        <h2>Job details</h2>
+        <p className="text-sm font-semibold text-accent">{queue[0].company_name}</p>
+        <h3 className="!mt-1 !text-xl">{queue[0].title}</h3>
+        <p className="font-semibold text-green">{formatSalaryRange(queue[0].salary_min, queue[0].salary_max, queue[0].salary_currency)}</p>
+        <p className="text-sm text-muted">{formatLocation(queue[0].location, queue[0].job_type)} · {formatEmploymentType(queue[0].employment_type)}</p>
+        <div className="hero-card-divider"/>
+        <h3>About the role</h3>
+        <p className="whitespace-pre-line leading-relaxed text-muted">{queue[0].description}</p>
+        {queue[0].requirements.length > 0 && <><h3>Requirements</h3><ul className="requirements-list">{queue[0].requirements.map((r,i)=><li key={i}><Check size={15}/>{r}</li>)}</ul></>}
+        <p className="mt-4 rounded-xl border border-border p-3 text-sm text-muted">{queue[0].is_external ? "External listing: save it and apply on the original portal." : "Direct listing: confirm before submitting your profile and any attached résumé."}</p>
+      </aside>
       <JobDetailsModal
         job={detailsJob?.id === topJobId && !busy ? detailsJob : null}
         onClose={() => setDetailsJob(null)}

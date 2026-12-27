@@ -54,7 +54,7 @@ function SavedJobsList({ userId }: { userId: string }) {
       <PageHeader title="Saved jobs" subtitle="External listings you've bookmarked. No application is sent by KiasuJobs." />
       {error && <ErrorNotice message={error} onRetry={() => setRetry((n) => n + 1)} />}
       {!error && jobs.length === 0 && <EmptyState title="No saved jobs" message="Swipe right on an external job to save it here." />}
-      <ul className="flex flex-col gap-3">
+      <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {jobs.map((job) => {
           const reported = job.self_reported_applied_at != null;
           return (
