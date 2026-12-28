@@ -30,7 +30,8 @@ In the Supabase SQL Editor, run in this order:
 6. `upgrade-v6-import-review.sql` — external imports staged for review; changed listings re-reviewed
 7. `upgrade-v7-import-readiness.sql` — refuse writes unless the review trigger is enabled
 8. `upgrade-v8-jobicy-status.sql` — record provider-confirmed availability; never auto-publish
-9. `seed.sql` — disposable local/staging demo employers and jobs only (optional)
+9. `upgrade-v9-admin-moderation.sql` — protected administrator moderation and audit history
+10. `seed.sql` — disposable local/staging demo employers and jobs only (optional)
 
 On upgrade, legacy external application rows are converted to private saved jobs before removal.
 They are not marked applied: the old system could not verify an external submission. Back up first.
@@ -56,7 +57,7 @@ npx supabase functions deploy parse-resume --project-ref YOUR_STAGING_PROJECT_RE
 
 No OpenRouter key is needed. Browser matching stores only dictionary matches. Back up and review the raw-text purge before v4. Old backups and third-party retention are not automatically erased. Submitted versions remain immutable; removing a future attachment is not deletion. Before public beta, establish an operator deletion/retention process, privacy notice, incident contact and employer review.
 
-New employer postings are drafts. A trusted operator must verify the employer, review the role for student suitability and safety, and publish it through the database using administrative access. Review existing published listings before launching; the migration does not approve them. External feeds remain disabled pending permission and moderation.
+New employer postings are drafts. A trusted operator must verify the employer, review the role for student suitability and safety, and publish it through the [protected admin dashboard](../docs/admin-dashboard.md) after applying v9. Review existing published listings before launching; the migration does not approve them. External feeds remain disabled pending permission and moderation.
 
 Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel; never use administrative credentials. Set VITE_GOOGLE_AUTH only after configuring the provider. Configure the exact production and staging origins as auth redirect allowlist entries, including /reset-password, email confirmation and minimum password length of 10. Test real email delivery and recovery. Do not disable email confirmation in production.
 

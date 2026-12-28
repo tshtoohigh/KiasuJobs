@@ -12,6 +12,8 @@ on:
       - 'index.html'
       - 'tests/**'
       - 'playwright.config.ts'
+      - 'playwright.admin.config.ts'
+      - 'tests-admin/**'
       - '.github/workflows/database-smoke.yml'
   push:
     branches: ['phase1-foundation']
@@ -39,7 +41,7 @@ jobs:
         run: supabase start
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
-      - name: Apply v2–v8 upgrades and regression tests
+      - name: Apply v2–v9 upgrades and regression tests
         env:
           PGCONNECT_TIMEOUT: 15
         run: |
@@ -65,6 +67,9 @@ jobs:
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v8-jobicy-status.sql
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v8-jobicy-status.sql
           psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/jobicy-status.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v9-admin-moderation.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v9-admin-moderation.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/admin-moderation.sql
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
@@ -83,3 +88,5 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Test website on desktop and mobile
         run: npm run test:web
+      - name: Test moderation UI with mocked API on desktop and mobile
+        run: npx playwright test --config playwright.admin.config.ts

@@ -278,3 +278,16 @@ export const STORAGE_BUCKETS = {
 
 export type StorageBucket =
   (typeof STORAGE_BUCKETS)[keyof typeof STORAGE_BUCKETS];
+
+// Only returned by the protected moderation RPC; no candidate data.
+export interface AdminJob {
+  id: string; title: string; description: string; requirements: string[];
+  company_name: string | null; employer_website: string | null; location: string;
+  employment_type: EmploymentType; job_type: JobType;
+  salary_min: number | null; salary_max: number | null; salary_currency: string;
+  source: string; external_url: string | null;
+  external_provider_status: "active" | "closed" | "unknown" | null;
+  external_status_checked_at: string | null;
+  status: JobStatus; updated_at: string;
+}
+export interface AdminJobCounts { draft: number; published: number; closed: number; }

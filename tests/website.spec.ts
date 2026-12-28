@@ -60,3 +60,9 @@ test("one swipe or rapid button press moves exactly one sample", async ({page}) 
   await expect(page.getByRole("button",{name:"Skip",exact:true})).toBeEnabled();
   await expect(page.getByRole("heading",{name:"Software Engineering Intern"})).toBeVisible();
 });
+
+test("admin route without database does not expose moderation controls", async ({page})=>{
+  await page.goto("/admin");
+  await expect(page.getByText("Live accounts are not connected yet")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Approve & publish"})).toHaveCount(0);
+});

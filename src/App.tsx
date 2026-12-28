@@ -8,6 +8,7 @@ import { Spinner } from "@/components/ui";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { useAuth, useAuthStage } from "@/stores/useAuth";
 
+import { AdminDashboard } from "@/pages/AdminDashboard";
 import { Applicants } from "@/pages/Applicants";
 import { Applications } from "@/pages/Applications";
 import { Discover } from "@/pages/Discover";
@@ -64,7 +65,7 @@ export function App() {
   // Preview never creates a session or accesses real data.
   if (location.pathname === "/preview") return <WebsitePreview />;
   if (!isSupabaseConfigured) {
-    if (location.pathname === "/signin" || location.pathname === "/signup") return <div className="website"><PublicHeader/><div className="site-main preview-main"><div className="website-notice"><div><strong>Live accounts are not connected yet</strong><p>You can still explore the interactive demo, which uses fictional jobs.</p></div></div><Link className="site-button site-button-primary mt-5" to="/preview">Explore the demo</Link>{import.meta.env.DEV && <SetupNotice />}</div></div>;
+    if (location.pathname === "/signin" || location.pathname === "/signup" || location.pathname === "/admin") return <div className="website"><PublicHeader/><div className="site-main preview-main"><div className="website-notice"><div><strong>Live accounts are not connected yet</strong><p>You can still explore the interactive demo, which uses fictional jobs.</p></div></div><Link className="site-button site-button-primary mt-5" to="/preview">Explore the demo</Link>{import.meta.env.DEV && <SetupNotice />}</div></div>;
     return <WebsiteHome />;
   }
 
@@ -92,12 +93,15 @@ export function App() {
           <Route path="/" element={<WebsiteHome />} />
           <Route path="/signin" element={<Login key="signin" initialMode="signin" />} />
           <Route path="/signup" element={<Login key="signup" initialMode="signup" />} />
+          <Route path="/admin" element={<Login key="admin" initialMode="signin" />} />
           <Route path="*" element={<Navigate to="/signin" replace />} />
         </Routes>
         <ToastHost />
       </>
     );
   }
+
+  if (location.pathname === "/admin") return <AdminDashboard key={userId} />;
 
   if (stage === "needs-role") {
     return (

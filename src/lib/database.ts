@@ -8,6 +8,8 @@ import type {
 } from "./enums";
 import type {
   AppUser,
+  AdminJob,
+  AdminJobCounts,
   Application,
   EmployerProfile,
   JobApplicantDetail,
@@ -108,6 +110,11 @@ export interface Database {
       };
     };
     Functions: {
+      is_job_admin: { Args: Record<string, never>; Returns: boolean };
+      admin_list_jobs: { Args: { p_status: JobStatus; p_search: string; p_offset: number }; Returns: DbRow<AdminJob>[] };
+      admin_job_counts: { Args: Record<string, never>; Returns: DbRow<AdminJobCounts>[] };
+      admin_moderate_job: { Args: { p_job_id: string; p_expected_updated_at: string; p_action: "approve" | "reject" | "close"; p_confirmed: boolean; p_reason: string }; Returns: JobStatus };
+
       get_job_feed: {
         Args: { p_limit?: number; p_exclude?: string[] };
         Returns: DbRow<JobFeedItem>[];
