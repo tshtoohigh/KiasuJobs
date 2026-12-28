@@ -130,7 +130,7 @@ See [website beta development log](docs/website-beta.md) for the redesign and ch
 3. New query → paste `supabase/upgrade-v2.sql` → **Run**. This adds real-job ingestion support,
    the resume AI fields, and match scoring.
 4. New query → paste `supabase/upgrade-v3-applications.sql` → **Run** after backing up and testing on staging. Separates private saves from internal applications.
-5. Apply `supabase/upgrade-v4-resume-privacy.sql` then `supabase/upgrade-v5-beta-auth.sql`, then `supabase/upgrade-v6-import-review.sql` and `supabase/upgrade-v7-import-readiness.sql`.
+5. Apply `supabase/upgrade-v4-resume-privacy.sql` then `supabase/upgrade-v5-beta-auth.sql`, then `supabase/upgrade-v6-import-review.sql` and `supabase/upgrade-v7-import-readiness.sql`, then `supabase/upgrade-v8-jobicy-status.sql`.
 6. For disposable local/staging databases only, run `supabase/seed.sql`. Never use the shared demo passwords in production.
 7. Go to **Settings → API** and copy:
    - **Project URL**
@@ -174,9 +174,9 @@ Approved external listings have an **Apply on [provider]** link that opens the s
 
 KiasuJobs supports both employer-created listings and approved provider imports. The first enabled provider for staging is Jobicy (remote roles with Singapore, APAC or anywhere eligibility). Its public API requires source attribution and the original Jobicy listing link. No API key is needed. Actual availability varies; local on-site student jobs require direct employers or licensed local feed partners.
 
-Imports are disabled by default. After the v6/v7 database migrations, deploy the importer, set the server-only source allowlist and secret, and preview before writing. Imported jobs are drafts until a trusted operator reviews the original posting and publishes selected suitable roles. A right swipe saves an external listing; it does not submit an application or resume. Keep the original source link and review active listings regularly.
+Imports are disabled by default. After the v6–v8 database migrations, deploy the importer, set the server-only source allowlist and secret, and preview before writing. Imported jobs are drafts until a trusted operator reviews the original posting and publishes selected suitable roles. A right swipe saves an external listing; it does not submit an application or resume. Keep the original source link and review active listings regularly.
 
-Do not enable Remotive, Arbeitnow, Adzuna or any other source before validating their redistribution, eligibility, attribution and sign-in conditions. Automated provider-specific closure checks remain a follow-up; no global stale cleanup is performed.
+Do not enable Remotive, Arbeitnow, Adzuna or any other source before validating their redistribution, eligibility, attribution and sign-in conditions. Jobicy status checks are available on demand: confirmed closed listings are closed, unknown listings are hidden as drafts, and active ones are never auto-published. No global stale cleanup or automatic schedule is enabled. See the first-import guide for status preview and maintenance.
 
 ## Private resume matching
 

@@ -10,17 +10,18 @@
   a working v6 database review trigger with the v7 readiness function.
 - An import is an upsert, not a publication or application. New/changed jobs
   remain drafts awaiting review; reviewed unchanged jobs stay published.
-- Tests: `node --test supabase/tests/jobicy.test.mjs`; CI exercises v6/v7 and the
+- Tests: `node --test supabase/tests/jobicy.test.mjs`; CI exercises v6–v8 and the
   frontend builds/browser tests.
 
 ## Track B: your Supabase staging project
 
 Do not run demo seed data on a public project. Back up first. If this project
-already has schema and upgrades v2–v5, run these two files in the SQL Editor as
+already has schema and upgrades v2–v5, run these three files in the SQL Editor as
 separate new queries, in this order:
 
 1. [upgrade-v6-import-review.sql](../supabase/upgrade-v6-import-review.sql)
 2. [upgrade-v7-import-readiness.sql](../supabase/upgrade-v7-import-readiness.sql)
+3. [upgrade-v8-jobicy-status.sql](../supabase/upgrade-v8-jobicy-status.sql) — availability checks. If v6/v7 already ran, only apply v8.
 
 Otherwise see [database setup](../supabase/DEPLOY.md#1-database-first) and apply
 missing migrations in order. v4 removes legacy raw resume text; review before running.
@@ -33,7 +34,7 @@ Verify in SQL Editor:
 select public.external_import_review_ready() as ready;
 ```
 
-Result must be true.
+Result must be true. The additional v8 SQL adds provider availability fields and the service-only status update RPC.
 
 Open PowerShell **inside the repo** (where package.json is). Run:
 
@@ -81,7 +82,7 @@ Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -ContentType "applica
 ```
 
 `fetched` is unique valid candidate count, capped at 40, not the total number of
-results on Jobicy. `total_written` is zero during preview. Zero results are possible
+results on Jobicy. `received` counts raw entries across the two queries (including duplicates); `rejected_location` counts clearly ineligible/ambiguous locations and `rejected_other` counts other validation failures. APAC and Anywhere are only candidates for review, not verified Singapore eligibility. `total_written` is zero during preview. Zero results are possible
 and are not filled with fake records. If preview looks correct, run:
 
 ```powershell
@@ -124,14 +125,52 @@ Check that .env.local points to the same project, run npm run dev, sign in to a
 real seeker account (not demo preview), and open Discover. Swiping right saves
 the listing; Apply on Jobicy opens its source page.
 
+### Check stored job availability (v8)
+
+Run the v8 migration first, then deploy the latest function. Reuse the existing secret.
+A status check defaults to dry run; no rows change unless you explicitly set dryRun false.
+
+```powershell
+Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -ContentType "application/json" -Body '{"source":"jobicy","action":"check-status","dryRun":true}' | ConvertTo-Json -Depth 6
+```
+
+If the returned statuses are valid, apply the changes:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -ContentType "application/json" -Body '{"source":"jobicy","action":"check-status","dryRun":false}' | ConvertTo-Json -Depth 6
+```
+
+This checks up to 100 oldest-unchecked open/draft Jobicy records. Confirmed
+closed jobs are closed; unknown jobs are hidden as drafts (not falsely reported
+closed); active records retain their existing status. No confirmed closed job
+is reopened. Invalid/incomplete API responses change nothing. This is an
+operator-triggered check, not a scheduled job. Run a routine maintenance pass
+hourly or less often, respect provider rate limits, and recheck before publishing.
+
+```sql
+select id, title, company_name, location, status,
+       external_provider_status, external_status_checked_at, external_url
+from public.job_postings
+where source = 'jobicy'
+order by external_status_checked_at desc nulls last;
+```
+
+Previously imported country-only drafts are not deleted by the new filter.
+Review them and close unsuitable listings individually. Do not publish simply
+because the provider status says active: check age-appropriate duties, eligibility,
+skills, employer legitimacy and application safety.
+
 ### Before inviting public testers
 
-Recheck published links regularly and promptly close inactive or unsuitable
-jobs using the same SQL with `set status = 'closed'` and `status = 'published'`.
-Do not set up automatic ingestion yet. This phase does not implement the
-provider's automated status checker and cannot guarantee the number of current
-Singapore roles. Jobicy provides remote roles only. For reliable local retail,
-F&B (age-appropriate duties only), campus and internship openings, add moderated
-employer submissions and permitted local feed partnerships.
+Do not enable automatic ingestion yet. The next priority is licensed Singapore
+job supply. [Just Posted Jobs](https://justpostedjobs.co/api-access) offers
+a Singapore-oriented API intended for job-board integrations; request access
+and confirm redistribution, student audience, fees and attribution before coding
+or deploying an adapter. The Careers@Gov open-source data mirror explicitly
+states that its listing data remains subject to Careers@Gov terms; the repository
+license alone is not permission to republish the listings. Do not scrape JobStreet,
+FastJobs or other sites. Direct employer submissions remain an important source.
+
+Jobicy provides remote roles only and may return zero suitable openings.
 
 [Official Jobicy API documentation](https://jobicy.com/jobs-rss-feed)

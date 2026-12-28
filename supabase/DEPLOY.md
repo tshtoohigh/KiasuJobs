@@ -29,7 +29,8 @@ In the Supabase SQL Editor, run in this order:
 5. `upgrade-v5-beta-auth.sql` — role immutability and draft-only employer publishing
 6. `upgrade-v6-import-review.sql` — external imports staged for review; changed listings re-reviewed
 7. `upgrade-v7-import-readiness.sql` — refuse writes unless the review trigger is enabled
-8. `seed.sql` — disposable local/staging demo employers and jobs only (optional)
+8. `upgrade-v8-jobicy-status.sql` — record provider-confirmed availability; never auto-publish
+9. `seed.sql` — disposable local/staging demo employers and jobs only (optional)
 
 On upgrade, legacy external application rows are converted to private saved jobs before removal.
 They are not marked applied: the old system could not verify an external submission. Back up first.
@@ -70,7 +71,7 @@ full-time or contract roles with Singapore, APAC or worldwide eligibility. Attri
 and the original Jobicy URL are retained. No paid API key is required. Treat all
 imports as unverified drafts until a trusted operator checks location, availability,
 employer, and suitability for students. Do not enable other providers or cron until
-terms, moderation and expiry handling are validated.
+terms, moderation and expiry handling are validated. Jobicy status-check mode is manual and requires v8.
 
 The importer is disabled by default. Writes fail closed unless v6/v7 review protection
 is present. `--no-verify-jwt` is scoped to the ingest function only; the caller
@@ -87,7 +88,7 @@ An ingested posting has no employer account behind it, so:
 - Swiping right creates a private bookmark in Saved jobs, not a row in applications
 - Saved jobs shows the original listing link and supports explicit self-reported application status
 - The employer never receives a resume or application from a save
-- No global age-based cleanup: manually recheck original listings and close inactive jobs until provider-specific expiry verification is implemented.
+- No global age-based cleanup: Jobicy supports explicit status checks (active/closed/unknown). See the Phase 2.2 guide. Other providers still require manual status checks.
 
 Jobs posted by employers inside the app are unaffected and still work end to end.
 

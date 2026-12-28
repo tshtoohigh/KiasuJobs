@@ -10,6 +10,47 @@ export function jobicyQueries(count: number): string[] {
 }
 
 const clean = (value: unknown) => typeof value === "string" ? value.trim() : "";
+
+// The upstream APAC filter can return country-only jobs (e.g. Philippines).
+// Accept explicit Singapore or an exact broad eligibility label, not country
+// names inferred from a region. Broad eligibility still needs human review.
+export function singaporeEligibility(value: unknown): "singapore" | "regional" | null {
+  const label = clean(value).toLowerCase().replace(/[–—]/g, "-").replace(/\s+/g, " ");
+  const regional = new Set(["apac", "asia pacific", "asia-pacific", "asia", "southeast asia",
+    "south east asia", "south-east asia", "anywhere", "worldwide", "global"]);
+  if (label === "singapore") return "singapore";
+  const tokens = label.split(/[,;]/).map((part) => part.trim());
+  if (tokens.includes("singapore") && !/\b(except|excluding|exclude|only|not)\b/.test(label)) return "singapore";
+  if (regional.has(label)) return "regional";
+  return null;
+}
+
+export type JobicyStatus = "active" | "closed" | "unknown";
+export type JobicyStatusRecord = { id: string; status: JobicyStatus };
+
+// Reject incomplete, malformed or mismatched responses. Missing is not closed.
+export function parseJobicyStatuses(payload: unknown, ids: string[]): JobicyStatusRecord[] {
+  if (!payload || typeof payload !== "object") throw new Error("Invalid Jobicy status response");
+  const body = payload as { success?: boolean; jobs?: unknown[] };
+  if (body.success !== true || !Array.isArray(body.jobs)) throw new Error("Invalid Jobicy status response");
+  const expected = new Set(ids);
+  const seen = new Set<string>();
+  const result: JobicyStatusRecord[] = [];
+  for (const item of body.jobs) {
+    if (!item || typeof item !== "object") throw new Error("Invalid Jobicy status record");
+    const row = item as { id?: unknown; status?: unknown };
+    const id = typeof row.id === "number" && Number.isSafeInteger(row.id) ? String(row.id) : clean(row.id);
+    const status = row.status;
+    if (!expected.has(id) || seen.has(id) ||
+        (status !== "active" && status !== "closed" && status !== "unknown")) {
+      throw new Error("Invalid Jobicy status record");
+    }
+    seen.add(id);
+    result.push({ id, status });
+  }
+  if (seen.size !== expected.size) throw new Error("Incomplete Jobicy status response");
+  return result;
+}
 function short(text: string, limit: number) {
   return text.length > limit ? text.slice(0, limit - 1).trimEnd() + "…" : text;
 }
@@ -36,7 +77,7 @@ export function mapJobicy(
   const location = short(clean(raw.jobGeo), 120);
   const url = clean(raw.url);
   const description = short(stripHtml(clean(raw.jobDescription) || clean(raw.jobExcerpt)), 20000);
-  if (!/^\d+$/.test(id) || title.length < 2 || !company || !location || !description) return null;
+  if (!/^[1-9]\d*$/.test(id) || title.length < 2 || !company || !singaporeEligibility(raw.jobGeo) || !description) return null;
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "https:" || !["jobicy.com", "www.jobicy.com"].includes(parsed.hostname) ||
@@ -54,6 +95,9 @@ export function mapJobicy(
   if (!types.includes("internship") && !types.includes("part-time") &&
       !((types.includes("full-time") || types.includes("contract")) &&
         levels.some((level) => ["entry-level", "junior"].includes(level)))) return null;
+  // A contradictory seniority marker is not a suitable student candidate.
+  if (levels.some((level) => ["senior", "midweight", "manager", "director", "executive"].includes(level)) ||
+      /\b(?:senior|principal|director|head of|staff engineer)\b/i.test(title)) return null;
   const currency = clean(raw.salaryCurrency).toUpperCase();
   const validCurrency = /^[A-Z]{3}$/.test(currency);
   // Prefer the current API fields. Only legacy annual-specific fields imply yearly pay.

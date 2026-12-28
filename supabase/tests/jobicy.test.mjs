@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { jobicyQueries, mapJobicy } from "../functions/ingest-jobs/jobicy.ts";
+import { jobicyQueries, mapJobicy, parseJobicyStatuses } from "../functions/ingest-jobs/jobicy.ts";
 const raw = {
   id: 123, url: "https://jobicy.com/jobs/example", jobTitle: "Test intern",
   companyName: "Test company", jobGeo: "Singapore", jobDescription: "Example.",
@@ -38,4 +38,25 @@ test("junior full-time is accepted and titles fit the schema", () => {
   const job = map({jobTypeSlugs:["full-time"], jobLevelSlugs:["junior"], jobTitle:"a".repeat(400)});
   assert.equal(job.employment_type,"full_time");
   assert.equal(job.title.length,140);
+});
+
+test("country-only APAC results are rejected; broad and Singapore labels are candidates", () => {
+  for (const geo of ["Philippines", "India", "APAC (Philippines only)", "Singapore excluded", "APAC, excluding Singapore"]) {
+    assert.equal(map({jobGeo:geo}), null);
+  }
+  for (const geo of ["Singapore", "Singapore, Malaysia", "APAC", "Anywhere", "Asia-Pacific"]) {
+    assert.ok(map({jobGeo:geo}));
+  }
+});
+test("explicit senior title or level rejected even in part-time/intern feed", () => {
+  assert.equal(map({jobTitle:"Senior Software Engineer",jobTypeSlugs:["part-time"]}), null);
+  assert.equal(map({jobLevelSlugs:["senior"]}), null);
+});
+test("status parser validates every requested ID and does not infer closure", () => {
+  assert.deepEqual(parseJobicyStatuses({success:true,jobs:[{id:123,status:"active"},{id:456,status:"unknown"},{id:789,status:"closed"}]},["123","456","789"]),
+    [{id:"123",status:"active"},{id:"456",status:"unknown"},{id:"789",status:"closed"}]);
+  for (const jobs of [[], [{id:999,status:"closed"}], [{id:123,status:"closed"},{id:123,status:"closed"}], [{id:123,status:"expired"}]]) {
+    assert.throws(() => parseJobicyStatuses({success:true,jobs},["123"]));
+  }
+  assert.throws(() => parseJobicyStatuses({success:false,jobs:[{id:123,status:"closed"}]},["123"]));
 });

@@ -21,7 +21,7 @@
 // INGEST_SECRET header (or a service_role bearer token) — see `authorise`.
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { jobicyQueries, mapJobicy, type JobicyRaw } from "./jobicy.ts";
+import { jobicyQueries, mapJobicy, singaporeEligibility, parseJobicyStatuses, type JobicyRaw } from "./jobicy.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
 
 const corsHeaders = {
@@ -287,25 +287,34 @@ async function fetchArbeitnow(): Promise<NormalisedJob[]> {
   });
 }
 
-async function fetchJobicy(): Promise<NormalisedJob[]> {
+type FetchResult = { jobs: NormalisedJob[]; received: number; rejected_location: number; rejected_other: number };
+async function fetchJobicy(): Promise<FetchResult> {
   const jobs: NormalisedJob[] = [];
   // Prefer internships/part-time, then entry-level full-time/contract.
-  for (const url of jobicyQueries(PER_SOURCE_LIMIT)) {
+  let received = 0, rejected_location = 0, rejected_other = 0;
+  for (const url of jobicyQueries(100)) {
     const payload = (await fetchJson(url)) as { jobs?: JobicyRaw[]; success?: boolean };
     if (payload.success === false || !Array.isArray(payload.jobs)) {
       throw new Error("Jobicy returned an unexpected response");
     }
     for (const raw of payload.jobs) {
+      received++;
+      if (!raw || !singaporeEligibility(raw.jobGeo)) { rejected_location++; continue; }
       const job = mapJobicy(raw, stripHtml, extractRequirements);
       if (job) jobs.push(job);
+      else rejected_other++;
     }
   }
-  return [...new Map(jobs.map((job) => [job.external_id, job])).values()].slice(0, PER_SOURCE_LIMIT);
+  const unique = [...new Map(jobs.map((job) => [job.external_id, job])).values()];
+  const rank = (job: NormalisedJob) => (singaporeEligibility(job.location) === "singapore" ? 2 : 0) +
+    (job.employment_type === "internship" || job.employment_type === "part_time" ? 1 : 0);
+  unique.sort((a, b) => rank(b) - rank(a));
+  return { jobs: unique.slice(0, PER_SOURCE_LIMIT), received, rejected_location, rejected_other };
 }
 
 /**
- * Adzuna is the one that gets you actual Singapore listings. Needs a free
- * app id/key from developer.adzuna.com; skipped silently when unset.
+ * Adzuna remains a disabled candidate. Confirm Singapore coverage and
+ * redistribution rights, then provide provider credentials before enabling.
  */
 async function fetchAdzuna(country = "sg"): Promise<NormalisedJob[]> {
   const appId = Deno.env.get("ADZUNA_APP_ID");
@@ -398,22 +407,24 @@ serve(async (req: Request) => {
     );
   }
 
-  let input: { source?: string; dryRun?: boolean } = {};
+  let input: { source?: string; dryRun?: boolean; action?: "import" | "check-status" } = {};
   try {
     const body = await req.text();
     if (body.trim()) {
       const parsed = JSON.parse(body);
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) ||
           (parsed.source !== undefined && typeof parsed.source !== "string") ||
-          (parsed.dryRun !== undefined && typeof parsed.dryRun !== "boolean")) {
-        return json({ error: "Expected an object with optional source and boolean dryRun" }, 400);
+          (parsed.dryRun !== undefined && typeof parsed.dryRun !== "boolean") ||
+          (parsed.action !== undefined && parsed.action !== "import" && parsed.action !== "check-status")) {
+        return json({ error: "Expected an object with optional source, boolean dryRun and action import or check-status" }, 400);
       }
       input = parsed;
     }
   } catch {
     return json({ error: "Invalid JSON body" }, 400);
   }
-  const dryRun = input.dryRun === true;
+  const statusCheck = input.action === "check-status";
+  const dryRun = statusCheck ? input.dryRun !== false : input.dryRun === true;
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -431,7 +442,7 @@ serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const adapters: { name: string; run: () => Promise<NormalisedJob[]> }[] = [
+  const adapters: { name: string; run: () => Promise<NormalisedJob[] | FetchResult> }[] = [
     { name: "remotive", run: fetchRemotive },
     { name: "arbeitnow", run: fetchArbeitnow },
     { name: "jobicy", run: fetchJobicy },
@@ -454,9 +465,34 @@ serve(async (req: Request) => {
     }
   }
 
+  if (statusCheck) {
+    if (input.source !== "jobicy") return json({ error: "check-status requires source jobicy" }, 400);
+    // Read the oldest unchecked rows first. Check at most 100 per call.
+    const { data: rows, error } = await supabase.from("job_postings")
+      .select("external_id,status,external_status_checked_at")
+      .eq("source", "jobicy").is("employer_id", null).in("status", ["published", "draft"])
+      .order("external_status_checked_at", { ascending: true, nullsFirst: true })
+      .order("id", { ascending: true }).limit(100);
+    if (error) return json({ error: "Status check unavailable. Apply upgrade-v8-jobicy-status.sql." }, 503);
+    const ids = (rows ?? []).map(row => String(row.external_id)).filter(id => /^[1-9]\d*$/.test(id));
+    if (ids.length === 0) return json({ ok: true, action: "check-status", dry_run: dryRun, checked: 0, updated: 0 });
+    try {
+      const payload = await fetchJson(`https://jobicy.com/api/jobs/status?ids=${ids.join(",")}`);
+      const statuses = parseJobicyStatuses(payload, ids);
+      const summary = { active: 0, closed: 0, unknown: 0 };
+      for (const row of statuses) summary[row.status]++;
+      if (dryRun) return json({ ok: true, action: "check-status", dry_run: true, checked: ids.length, updated: 0, summary, statuses });
+      const { data, error: updateError } = await supabase.rpc("record_jobicy_statuses", { p_statuses: statuses });
+      if (updateError) return json({ error: "Status update failed; inspect the database before retrying." }, 502);
+      return json({ ok: true, action: "check-status", dry_run: false, checked: ids.length, updated: data, summary, statuses });
+    } catch {
+      return json({ error: "Jobicy status check failed or response was incomplete; no listings changed." }, 502);
+    }
+  }
+
   const report: Record<
     string,
-    { fetched: number; written: number; skipped?: string; error?: string; preview?: { title: string; company: string; location: string; url: string }[] }
+    { fetched: number; written: number; received?: number; rejected_location?: number; rejected_other?: number; skipped?: string; error?: string; preview?: { title: string; company: string; location: string; url: string }[] }
   > = {};
 
   // Sequential on purpose: one slow provider shouldn't be able to starve the
@@ -470,7 +506,11 @@ serve(async (req: Request) => {
     try {
       // PostgreSQL rejects a single upsert batch that would update the same
       // row twice. Validate the required fields, then deduplicate per source.
-      const valid = (await adapter.run()).filter(
+      const result = await adapter.run();
+      const details = Array.isArray(result) ? {} : {
+        received: result.received, rejected_location: result.rejected_location, rejected_other: result.rejected_other,
+      };
+      const valid = (Array.isArray(result) ? result : result.jobs).filter(
         (job) => job.external_id && validExternalUrl(job.external_url) &&
           job.title.trim().length >= 2 &&
           (job.salary_min == null || job.salary_max == null || job.salary_max >= job.salary_min),
@@ -478,13 +518,13 @@ serve(async (req: Request) => {
       const jobs = [...new Map(valid.map((job) => [job.external_id, job])).values()];
 
       if (jobs.length === 0) {
-        report[adapter.name] = { fetched: 0, written: 0 };
+        report[adapter.name] = { fetched: 0, written: 0, ...details };
         continue;
       }
 
       if (dryRun) {
         report[adapter.name] = {
-          fetched: jobs.length, written: 0,
+          fetched: jobs.length, written: 0, ...details,
           preview: jobs.slice(0, 10).map((job) => ({
             title: job.title, company: job.company_name, location: job.location, url: job.external_url,
           })),
@@ -505,6 +545,7 @@ serve(async (req: Request) => {
 
       report[adapter.name] = {
         fetched: jobs.length,
+        ...details,
         written: error ? 0 : (count ?? jobs.length),
         ...(error ? { error: error.message } : {}),
       };
@@ -517,8 +558,7 @@ serve(async (req: Request) => {
     }
   }
 
-  // A limited search page is not proof of expiry. Leave closure to verified
-  // provider status checks or manual review instead of global stale cleanup.
+  // A small feed is not proof of expiry. Run action check-status separately.
   const closed = 0;
 
   const written = Object.values(report).reduce(
