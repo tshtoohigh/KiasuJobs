@@ -2,6 +2,7 @@ import { Bookmark, Briefcase, ListChecks, Plus, User } from "lucide-react";
 import { useEffect } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { AppShell, type NavItem } from "@/components/layout/AppShell";
 import { ToastHost } from "@/components/ToastHost";
 import { Spinner } from "@/components/ui";
@@ -56,6 +57,7 @@ export function App() {
   const stage = useAuthStage();
   const location = useLocation();
   const userId = useAuth((state) => state.session?.user.id);
+  const adminRoute = location.pathname === "/admin" || location.pathname === "/admin/login";
 
   useEffect(() => {
     // Returns an unsubscribe function for the auth listener.
@@ -65,7 +67,7 @@ export function App() {
   // Preview never creates a session or accesses real data.
   if (location.pathname === "/preview") return <WebsitePreview />;
   if (!isSupabaseConfigured) {
-    if (location.pathname === "/signin" || location.pathname === "/signup" || location.pathname === "/admin") return <div className="website"><PublicHeader/><div className="site-main preview-main"><div className="website-notice"><div><strong>Live accounts are not connected yet</strong><p>You can still explore the interactive demo, which uses fictional jobs.</p></div></div><Link className="site-button site-button-primary mt-5" to="/preview">Explore the demo</Link>{import.meta.env.DEV && <SetupNotice />}</div></div>;
+    if (location.pathname === "/signin" || location.pathname === "/signup" || adminRoute) return <div className="website"><PublicHeader/><div className="site-main preview-main"><div className="website-notice"><div><strong>Live accounts are not connected yet</strong><p>You can still explore the interactive demo, which uses fictional jobs.</p></div></div><Link className="site-button site-button-primary mt-5" to="/preview">Explore the demo</Link>{import.meta.env.DEV && <SetupNotice />}</div><SiteFooter /></div>;
     return <WebsiteHome />;
   }
 
@@ -93,7 +95,8 @@ export function App() {
           <Route path="/" element={<WebsiteHome />} />
           <Route path="/signin" element={<Login key="signin" initialMode="signin" />} />
           <Route path="/signup" element={<Login key="signup" initialMode="signup" />} />
-          <Route path="/admin" element={<Login key="admin" initialMode="signin" />} />
+          <Route path="/admin" element={<Navigate to="/admin/login" replace />} />
+          <Route path="/admin/login" element={<Login key="admin" adminOnly />} />
           <Route path="*" element={<Navigate to="/signin" replace />} />
         </Routes>
         <ToastHost />
@@ -101,32 +104,39 @@ export function App() {
     );
   }
 
+  if (location.pathname === "/admin/login") return <Navigate to="/admin" replace />;
   if (location.pathname === "/admin") return <AdminDashboard key={userId} />;
 
   if (stage === "needs-role") {
     return (
-      <>
-        <Routes>
-          <Route path="/*" element={<RoleSelect />} />
-        </Routes>
+      <div className="website">
+        <div className="flex-1">
+          <Routes>
+            <Route path="/*" element={<RoleSelect />} />
+          </Routes>
+        </div>
+        <SiteFooter />
         <ToastHost />
-      </>
+      </div>
     );
   }
 
   if (stage === "needs-onboarding") {
     return (
-      <>
-        <Routes>
-          <Route
-            path="/*"
-            element={
-              role === "employer" ? <OnboardEmployer /> : <OnboardSeeker />
-            }
-          />
-        </Routes>
+      <div className="website">
+        <div className="flex-1">
+          <Routes>
+            <Route
+              path="/*"
+              element={
+                role === "employer" ? <OnboardEmployer /> : <OnboardSeeker />
+              }
+            />
+          </Routes>
+        </div>
+        <SiteFooter />
         <ToastHost />
-      </>
+      </div>
     );
   }
 

@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, Bookmark, BriefcaseBusiness, Check, MapPin, Rota
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useSwipeCard } from "@/hooks/useSwipeCard";
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { PublicHeader } from "./WebsiteHome";
 
 // Fictional examples, intentionally isolated from all account and job APIs.
@@ -51,6 +52,7 @@ export function WebsitePreview() {
         </aside>
       </div>
     </main>
+    <SiteFooter />
   </div>;
 }
 

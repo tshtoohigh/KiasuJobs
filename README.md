@@ -180,7 +180,7 @@ Do not enable Remotive, Arbeitnow, Adzuna or any other source before validating 
 
 ## Administrator dashboard
 
-The protected moderation dashboard is available at `/admin` after applying v9 and granting access to a verified account. Review drafts, approve individual suitable jobs, reject or close listings with a reason, and search the queue. See [admin setup and access instructions](docs/admin-dashboard.md). Admin privileges are never assigned through public signup. 
+Use **Admin login** in the shared website footer, or go directly to `/admin/login`. Sign in with an existing approved account to open the protected moderation dashboard at `/admin`. If already signed in, the session is reused; an ordinary account is denied access. This requires v9 and administrator membership to be configured once. Review drafts, approve individual suitable jobs, reject or close listings with a reason, and search the queue. See [admin setup and access instructions](docs/admin-dashboard.md). Admin privileges are never assigned through public signup. 
 
 ## Private resume matching
 

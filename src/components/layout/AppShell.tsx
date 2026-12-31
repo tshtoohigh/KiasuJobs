@@ -2,6 +2,7 @@ import { NavLink } from "react-router-dom";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { useAuth } from "@/stores/useAuth";
+import { SiteFooter } from "./SiteFooter";
 import { WebsiteBrand } from "./WebsiteBrand";
 
 export interface NavItem { to: string; label: string; icon: ReactNode; }
@@ -21,7 +22,7 @@ export function AppShell({ items, children }: { items: NavItem[]; children: Reac
       </div>
     </header>
     <main className="dashboard-main">{children}</main>
-    <footer className="dashboard-footer"><span>KiasuJobs · Web beta</span><span>Student-first job discovery</span></footer>
+    <SiteFooter />
   </div>;
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { CheckCircle2, ClipboardCheck, ExternalLink, LockKeyhole, RefreshCw, Search, ShieldCheck, XCircle } from "lucide-react";
 import { Link } from "react-router-dom";
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { WebsiteBrand } from "@/components/layout/WebsiteBrand";
 import { Button, ErrorNotice, Spinner } from "@/components/ui";
 import { describeSupabaseError, supabase } from "@/lib/supabase";
@@ -88,7 +89,7 @@ export function AdminDashboard() {
        access!=="allowed"?<section className="mx-auto mt-12 max-w-lg rounded-2xl border border-border bg-card p-7 text-center">
         <LockKeyhole className="mx-auto mb-4 text-accent" size={32}/><h1 className="text-2xl font-bold">{access==="denied"?"Administrator access required":"Unable to verify admin access"}</h1>
         <p className="mt-3 text-muted">{access==="denied"?"This account has not been granted moderation access.":"Apply the admin migration and verify the database connection, then reload."}</p>
-        <Link className="site-button site-button-secondary mt-5" to="/">Return to KiasuJobs</Link></section>:
+        <div className="mt-5 flex flex-wrap justify-center gap-3"><Link className="site-button site-button-secondary" to="/">Return to KiasuJobs</Link>{access==="denied" && <button className="site-button site-button-primary" onClick={()=>void signOut().catch(()=>window.location.reload())}>Use another account</button>}</div></section>:
       <section className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div><div className="mb-2 flex items-center gap-2 text-sm font-semibold text-accent"><ShieldCheck size={18}/> Administrator</div>
@@ -133,5 +134,6 @@ export function AdminDashboard() {
         </div>}
       </section>}
     </main>
+    <SiteFooter />
   </div>;
 }

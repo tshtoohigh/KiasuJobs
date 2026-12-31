@@ -66,3 +66,13 @@ test("admin route without database does not expose moderation controls", async (
   await expect(page.getByText("Live accounts are not connected yet")).toBeVisible();
   await expect(page.getByRole("button",{name:"Approve & publish"})).toHaveCount(0);
 });
+
+test("footer provides an admin entry point without a database", async ({page})=>{
+  await page.goto("/");
+  const footer=page.getByRole("navigation",{name:"Footer navigation"});
+  await expect(footer.getByRole("link",{name:"Admin login"})).toBeVisible();
+  await footer.getByRole("link",{name:"Admin login"}).click();
+  await expect(page).toHaveURL(/\/admin\/login$/);
+  await expect(page.getByText("Live accounts are not connected yet")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Approve & publish"})).toHaveCount(0);
+});

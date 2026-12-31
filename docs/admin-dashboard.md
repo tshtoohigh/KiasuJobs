@@ -2,7 +2,7 @@
 
 The administrator account uses the same email/password authentication as regular
 accounts, with a separate permission stored in `public.job_admins`. Public signup
-cannot grant this permission. The dashboard lives at `/admin`.
+cannot grant this permission. The dashboard lives at `/admin`, and its dedicated sign-in page is `/admin/login`.
 
 ## One-time setup (staging first)
 
@@ -30,8 +30,7 @@ select a.email, j.granted_at
 from public.job_admins j join auth.users a on a.id=j.user_id;
 ```
 
-4. Pull the branch, restart Vite, open http://localhost:5173/admin, and sign in
-   using the approved account. The browser uses the existing public client key;
+4. Pull the branch and restart Vite. Scroll to the website footer and click **Admin login**, or open http://localhost:5173/admin/login directly. Sign in using the approved account. If already signed in, the existing session opens `/admin`; a non-admin account is denied access and must sign out before using an approved account. The browser uses the existing public client key;
    never put a service role key in the frontend. No Edge Function deployment is
    required.
 

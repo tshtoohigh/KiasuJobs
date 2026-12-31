@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, ShieldCheck } from "lucide-react";
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { PublicHeader } from "./WebsiteHome";
 
 import { Button, ErrorNotice, Field } from "@/components/ui";
@@ -11,13 +12,13 @@ import type { UserRole } from "@/lib/types";
 import { RoleChoice } from "./RoleSelect";
 
 /** Combined sign-in / sign-up screen. */
-export function Login({ initialMode = "signin" }: { initialMode?: "signin" | "signup" }) {
+export function Login({ initialMode = "signin", adminOnly = false }: { initialMode?: "signin" | "signup"; adminOnly?: boolean }) {
   const [params] = useSearchParams();
   const signInWithEmail = useAuth((state) => state.signInWithEmail);
   const signUpWithEmail = useAuth((state) => state.signUpWithEmail);
   const signInWithGoogle = useAuth((state) => state.signInWithGoogle);
 
-  const [mode, setMode] = useState<"signin" | "signup">(initialMode);
+  const [mode, setMode] = useState<"signin" | "signup">(adminOnly ? "signin" : initialMode);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -112,9 +113,9 @@ export function Login({ initialMode = "signin" }: { initialMode?: "signin" | "si
     <div className="auth-layout">
       <PublicHeader/>
       <main className="auth-body">
-        <section className="auth-story"><span className="site-kicker"><ShieldCheck size={16}/> Student-first job discovery</span><h2>Good opportunities start here.</h2><p>Find your next internship, part-time role or first job. Save listings and decide when you're ready to apply.</p><Link to="/preview" className="mt-6 inline-flex items-center gap-2 text-accent font-semibold">Explore the demo <ArrowRight size={17}/></Link></section>
+        <section className="auth-story"><span className="site-kicker"><ShieldCheck size={16}/> {adminOnly ? "KiasuJobs administration" : "Student-first job discovery"}</span><h2>{adminOnly ? "Manage the jobs students see." : "Good opportunities start here."}</h2><p>{adminOnly ? "Review incoming listings, approve suitable vacancies and close outdated postings." : "Find your next internship, part-time role or first job. Save listings and decide when you're ready to apply."}</p><Link to={adminOnly ? "/" : "/preview"} className="mt-6 inline-flex items-center gap-2 text-accent font-semibold">{adminOnly ? "Back to KiasuJobs" : "Explore the demo"} <ArrowRight size={17}/></Link></section>
         <section className="auth-form">
-          <div className="mb-6"><h1>{mode === "signup" ? "Create your account" : "Welcome back"}</h1><p className="mt-2 text-sm text-muted">{mode === "signup" ? "Choose how you want to use KiasuJobs." : "Sign in to your KiasuJobs account."}</p></div>
+          <div className="mb-6"><h1>{adminOnly ? "Admin login" : mode === "signup" ? "Create your account" : "Welcome back"}</h1><p className="mt-2 text-sm text-muted">{adminOnly ? "Sign in with an account that has administrator permission." : mode === "signup" ? "Choose how you want to use KiasuJobs." : "Sign in to your KiasuJobs account."}</p></div>
 
       {error ? <ErrorNotice message={error} /> : null}
 
@@ -175,12 +176,12 @@ export function Login({ initialMode = "signin" }: { initialMode?: "signin" | "si
         disabled={busy !== null}
         full
       >
-        {mode === "signup" ? "Create account" : "Sign in"}
+        {adminOnly ? "Sign in as admin" : mode === "signup" ? "Create account" : "Sign in"}
       </Button>
 
       {mode === "signin" ? <button type="button" className="mt-3 text-sm text-accent" disabled={busy !== null} onClick={() => void resetPassword()}>Forgot password?</button> : null}
       {resetSent ? <p className="mt-2 text-sm text-muted" role="status">If an account matches that email, check your inbox for a reset link.</p> : null}
-      {isGoogleEnabled ? <>
+      {!adminOnly && isGoogleEnabled ? <>
       <div className="my-5 flex items-center gap-3">
         <span className="h-px flex-1 bg-border" />
         <span className="text-xs text-muted-dark">or</span>
@@ -200,7 +201,7 @@ export function Login({ initialMode = "signin" }: { initialMode?: "signin" | "si
 
       </> : null}
 
-      <p className="mt-6 text-center text-sm text-muted">
+      {adminOnly ? <p className="mt-6 text-center text-sm text-muted">Looking for a job? <Link to="/signin" className="font-bold text-accent hover:underline">Regular sign in</Link></p> : <p className="mt-6 text-center text-sm text-muted">
         {mode === "signup" ? "Already have an account? " : "New here? "}
         <button
           type="button"
@@ -212,9 +213,10 @@ export function Login({ initialMode = "signin" }: { initialMode?: "signin" | "si
         >
           {mode === "signup" ? "Sign in" : "Create one"}
         </button>
-      </p>
+      </p>}
         </section>
       </main>
+      <SiteFooter />
     </div>
   );
 }

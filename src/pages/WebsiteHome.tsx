@@ -1,5 +1,6 @@
 import { ArrowRight, Bookmark, BriefcaseBusiness, Check, ChevronRight, GraduationCap, MapPin, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { Link } from "react-router-dom";
+import { SiteFooter } from "@/components/layout/SiteFooter";
 import { WebsiteBrand } from "@/components/layout/WebsiteBrand";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
@@ -66,6 +67,6 @@ export function WebsiteHome() {
         <Link to="/signup?role=employer" className="site-button site-button-secondary">Get started as an employer <ArrowRight size={18}/></Link>
       </section>
     </main>
-    <footer className="site-footer"><WebsiteBrand/><span>Student job discovery · Web beta</span><Link to="/preview">Try the demo <ArrowRight size={14}/></Link></footer>
+    <SiteFooter />
   </div>;
 }
