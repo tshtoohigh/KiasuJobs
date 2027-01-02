@@ -146,3 +146,10 @@ export async function updateJobStatus(
     .eq("id", jobId);
   if (error) throw error;
 }
+
+/** Undo only a skip, never an application or saved external job. RLS enforces ownership. */
+export async function undoSkip(seekerId: string,jobId: string): Promise<void> {
+  const {data,error}=await supabase.from("job_swipes").delete().eq("seeker_id",seekerId).eq("job_id",jobId).eq("direction","left").select("job_id");
+  if(error)throw error;
+  if(!data?.length)throw new Error("This skip is no longer available to undo.");
+}

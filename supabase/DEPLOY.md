@@ -130,3 +130,22 @@ that's intended, not a bug.
 ## Phase 3.8 freshness migration
 
 After v10, follow [Phase 3.8](../docs/phase-3.8-job-freshness.md) to apply v11, schedule the sweep and redeploy the importer. External listings without a current recorded review return to draft; saved history is preserved.
+
+### Phase 3.9 — beta operations (v12)
+
+After v11, run `supabase/upgrade-v12-beta-readiness.sql` in the SQL Editor, then
+`supabase/cron-beta-retention.sql`. No ingestion function redeploy is required.
+Do not rerun the original schema or seed on a live database.
+
+Check without revealing secrets:
+```sql
+select to_regprocedure('public.admin_beta_metrics()') is not null as beta_ready;
+select jobname,schedule,active from cron.job where jobname='kiasujobs-beta-retention';
+```
+
+The new tables have no direct client grants. Signed-in users can submit at most
+five feedback items and five suggestions per day; admin-only RPCs return queues
+without account email or user IDs. An explicit analytics opt-in is required;
+opting out deletes the account's daily event counts. Daily retention removes
+event counts after 30 UTC dates and resolved feedback/suggestions after 90 days.
+Open cases require operator attention. Do not ask users for identity documents.

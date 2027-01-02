@@ -1,3 +1,4 @@
+import { recordBetaEvent } from "@/lib/betaAnalytics";
 import { Link } from "react-router-dom";
 import { Bookmark, Check, ChevronUp, ExternalLink, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -25,6 +26,8 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
   const error = useJobQueue((state) => state.error);
   const exhausted = useJobQueue((state) => state.exhausted);
   const initialise = useJobQueue((state) => state.initialise);
+  const lastSkippedId=useJobQueue(s=>s.lastSkippedId);
+  const undoLastSkip=useJobQueue(s=>s.undoLastSkip);
   const commitSwipe = useJobQueue((state) => state.commitSwipe);
 
   const lock = useRef<{jobId:string;generation:number} | null>(null);
@@ -100,7 +103,7 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
 
   if (queue.length === 0) {
     return (
-      <EmptyState
+      <div><EmptyState
         title={exhausted ? "That's every job for now" : "No jobs yet"}
         message={
           exhausted
@@ -109,7 +112,7 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
         }
         actionLabel="Refresh"
         onAction={() => void initialise(true, seekerId)}
-      />
+      />{lastSkippedId&&<button disabled={busy||transitioning} className="site-button site-button-secondary mx-auto" onClick={()=>void undoLastSkip()}>Undo last skip</button>}</div>
     );
   }
 
@@ -151,7 +154,7 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
           label="Details"
           disabled={busy || transitioning}
           tone="neutral"
-          onClick={() => setDetailsJob(queue[0] ?? null)}
+          onClick={() => {recordBetaEvent("job_view");setDetailsJob(queue[0] ?? null);}}
           ariaLabel="Show the full job description"
         >
           <ChevronUp className="h-5 w-5" />
@@ -168,7 +171,8 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
         </ControlButton>
       </div>
 
-      {originalUrl && !busy && !transitioning && <a href={originalUrl} target="_blank" rel="noopener noreferrer" className="site-button site-button-primary mb-4 w-full"><ExternalLink size={18}/> Apply on {providerName(queue[0].source)}</a>}
+      {lastSkippedId && <button disabled={busy||transitioning} className="site-button site-button-secondary mb-3 w-full" onClick={()=>void undoLastSkip()}>Undo last skip</button>}
+      {originalUrl && !busy && !transitioning && <a href={originalUrl} target="_blank" rel="noopener noreferrer" onClick={()=>recordBetaEvent("external_click")} className="site-button site-button-primary mb-4 w-full"><ExternalLink size={18}/> Apply on {providerName(queue[0].source)}</a>}
       {isCommitting && <p role="status" className="text-center text-xs text-muted">Saving your decision…</p>}
       {error && <ErrorNotice message={error} />}
       </section>

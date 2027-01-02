@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 import { FEED_CONFIG, describeSupabaseError } from "@/lib/supabase";
-import { applyToJob, fetchJobFeed, saveExternalJob, skipJob } from "@/services/jobs";
+import { applyToJob, fetchJobFeed, saveExternalJob, skipJob, undoSkip } from "@/services/jobs";
 import type { JobFeedItem, SwipeDirection } from "@/lib/types";
 import { showToast } from "./useToast";
 
@@ -16,6 +16,8 @@ interface JobQueueState {
   error: string | null;
   appliedCount: number;
   decidedIds: string[];
+  lastSkippedId: string|null;
+  undoLastSkip: () => Promise<void>;
   initialise: (force?: boolean, seekerId?: string) => Promise<void>;
   refillIfNeeded: () => Promise<void>;
   commitSwipe: (direction: SwipeDirection, seekerId: string, jobId: string, generation: number) => void;
@@ -25,7 +27,7 @@ interface JobQueueState {
 const initialState = {
   queue: [] as JobFeedItem[], seekerId: null as string | null,
   isLoading: false, isRefilling: false, isCommitting: false,
-  exhausted: false, error: null as string | null, appliedCount: 0, decidedIds: [] as string[],
+  exhausted: false, error: null as string | null, appliedCount: 0, decidedIds: [] as string[], lastSkippedId:null as string|null,
 };
 
 export const useJobQueue = create<JobQueueState>((set, get) => ({
@@ -90,6 +92,7 @@ export const useJobQueue = create<JobQueueState>((set, get) => ({
 
         if (get().generation !== writeGeneration) return;
         set((s) => ({ isCommitting: false, decidedIds: [...s.decidedIds, card.id].slice(-500),
+          lastSkippedId: direction==="left"?card.id:null,
           appliedCount: s.appliedCount + (direction === "right" && !card.is_external ? 1 : 0) }));
         if (direction === "right") {
           showToast(card.is_external
@@ -106,5 +109,18 @@ export const useJobQueue = create<JobQueueState>((set, get) => ({
     })();
   },
 
+  undoLastSkip: async () => {
+    const state=get();const jobId=state.lastSkippedId;const seekerId=state.seekerId;
+    if(!jobId||!seekerId||state.isCommitting||state.isLoading)return;
+    const generation=state.generation+1;
+    set({generation,isCommitting:true,isRefilling:false,error:null});
+    try {
+      await undoSkip(seekerId,jobId);
+      if(get().generation!==generation)return;
+      set(s=>({lastSkippedId:null,decidedIds:s.decidedIds.filter(id=>id!==jobId),isCommitting:false,exhausted:false}));
+      await get().initialise(true,seekerId);
+      showToast("Skip undone. The deck has been refreshed.","success");
+    }catch(e){if(get().generation===generation){set({isCommitting:false});showToast(describeSupabaseError(e,"Could not undo skip."),"error");}}
+  },
   reset: () => set({ ...initialState, generation: get().generation + 1 }),
 }));

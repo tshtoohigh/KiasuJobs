@@ -333,3 +333,25 @@ Both devices need to be on the same Wi-Fi.
 ### Phase 3.8 — job freshness and opt-in employer feeds
 
 See [setup and verification](docs/phase-3.8-job-freshness.md) for v11, stale listing protection, the hourly sweep and the disabled Lever/Greenhouse adapters. Existing external jobs require a recorded human review; direct employer jobs keep the existing workflow.
+
+## Phase 3.9 — public beta readiness
+
+The homepage is search-first with a responsive light theme, category shortcuts
+and a separate swipe experience. Admin tools include aggregate opt-in analytics,
+feedback/report handling and suggested vacancies for manual review. The deck
+can undo the most recent successful skip; this is not an application withdrawal.
+
+### Update and test locally (Windows PowerShell)
+
+```powershell
+cd C:\Users\santo\KiasuJobs
+git switch phase1-foundation
+git pull --ff-only origin phase1-foundation
+npm ci
+npm run dev
+```
+
+For a connected test, apply the v12 upgrade and retention script described in
+[Supabase deployment](supabase/DEPLOY.md). For testing a public demo without
+accounts, set `VITE_RELEASE_MODE=demo`. For a real beta, complete the
+[launch readiness checklist](docs/phase-3.9-readiness.md) before enabling live mode.

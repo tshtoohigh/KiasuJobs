@@ -108,3 +108,15 @@ test("real job catalogue route renders with filters and honest unconfigured stat
   await expect(page.getByText("Live jobs are not connected yet")).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test("homepage search and categories use catalogue filters",async({page})=>{
+  await page.goto("/");
+  await page.getByRole("textbox",{name:"Search for a job"}).fill("engineering");
+  await page.getByRole("button",{name:"Search jobs"}).click();
+  await expect(page).toHaveURL(/\/jobs\?q=engineering$/);
+  await expect(page.getByRole("textbox",{name:"Job title, company or keyword"})).toHaveValue("engineering");
+  await page.goto("/");
+  await page.getByRole("link",{name:/Internships/}).click();
+  await expect(page).toHaveURL(/\/jobs\?type=internship$/);
+  await expect(page.getByRole("combobox",{name:"Employment type"})).toHaveValue("internship");
+});

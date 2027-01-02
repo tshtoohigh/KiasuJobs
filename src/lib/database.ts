@@ -113,6 +113,16 @@ export interface Database {
       };
     };
     Functions: {
+      get_beta_analytics_consent: { Args: Record<string, never>; Returns: boolean | null };
+      set_beta_analytics_consent: { Args: { p_enabled: boolean }; Returns: undefined };
+      record_beta_event: { Args: { p_event: string }; Returns: boolean };
+      submit_beta_feedback: { Args: { p_kind: string; p_body: string; p_job_id?: string | null }; Returns: undefined };
+      submit_beta_job_suggestion: { Args: { p_title: string; p_company: string; p_url: string }; Returns: undefined };
+      admin_beta_metrics: { Args: Record<string, never>; Returns: { accounts:number; opt_in_accounts:number; active_7d:number; searches_7d:number; zero_7d:number; views_7d:number; external_clicks_7d:number; saves_7d:number; applications_7d:number; open_feedback:number; pending_suggestions:number }[] };
+      admin_list_beta_feedback: { Args: Record<string, never>; Returns: {id:string; kind:string; job_id:string|null; body:string; created_at:string}[] };
+      admin_list_beta_suggestions: { Args: Record<string, never>; Returns: {id:string; title:string; company:string; url:string; created_at:string}[] };
+      admin_resolve_beta_feedback: { Args: {p_id:string}; Returns: undefined };
+      admin_resolve_beta_suggestion: { Args: {p_id:string; p_resolution:string}; Returns: undefined };
       search_published_jobs: { Args: { p_query: string; p_employment: string; p_workplace: string; p_location: string; p_offset: number }; Returns: DbRow<CatalogueJob>[] };
       admin_add_singapore_job: { Args: { p_title: string; p_company: string; p_url: string; p_description: string; p_employment: EmploymentType; p_workplace: JobType; p_location: string; p_industry: string }; Returns: string };
       is_job_admin: { Args: Record<string, never>; Returns: boolean };

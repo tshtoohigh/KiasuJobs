@@ -5,34 +5,14 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // ─── Layered surfaces (clear brightness steps for depth/contrast) ───
-        bg: "#070A11", // deepest — the page
-        card: "#161E2E", // clearly lifts off the bg
-        "card-hover": "#1F2A3D",
-        surface: "#232E43", // distinct 3rd tier for inner elements/tiles
-
-        // ─── Accent ───
-        accent: "#22F0FF",
-        "accent-dim": "rgba(34, 240, 255, 0.14)",
-        "accent-mid": "rgba(34, 240, 255, 0.28)",
-
-        // ─── Status / swipe affordances ───
-        green: "#22E88A",
-        "green-dim": "rgba(34, 232, 138, 0.15)",
-        red: "#FF5C77",
-        "red-dim": "rgba(255, 92, 119, 0.15)",
-        amber: "#FFC24D",
-        "amber-dim": "rgba(255, 194, 77, 0.15)",
-        purple: "#B79CFF",
-        "purple-dim": "rgba(183, 156, 255, 0.15)",
-
-        // ─── Text ───
-        muted: "#AEBAD0",
-        "muted-dark": "#6B7A93",
-
-        // ─── Borders ───
-        border: "#2E3B52",
-        "border-light": "#3C4C69",
+        bg:"#f5f7f8", card:"#ffffff", "card-hover":"#edf4f3", surface:"#eef2f4",
+        accent:"#087f73", "accent-dim":"rgba(8,127,115,.10)", "accent-mid":"rgba(8,127,115,.20)",
+        green:"#13734e", "green-dim":"rgba(19,115,78,.10)",
+        red:"#b42336", "red-dim":"rgba(180,35,54,.09)",
+        amber:"#986407", "amber-dim":"rgba(152,100,7,.10)",
+        purple:"#6746a9", "purple-dim":"rgba(103,70,169,.10)",
+        muted:"#536374", "muted-dark":"#64748b", border:"#d8e1e5", "border-light":"#bacad0",
+        ink:"#172a36", white:"#172a36",
       },
       fontFamily: {
         sans: [

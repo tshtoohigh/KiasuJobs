@@ -76,3 +76,9 @@ export const FEED_CONFIG = {
   pageSize: 10,
   refillThreshold: 5,
 } as const;
+
+/** Avoid loading arbitrary tracking pixels or external employer logos. */
+export function isProjectLogoUrl(value:string|null|undefined) {
+  if (!isSupabaseConfigured||!value) return false;
+  try {const url=new URL(value);return url.origin===new URL(SUPABASE_URL).origin&&url.pathname.startsWith("/storage/v1/object/public/company-logos/")&&!url.username&&!url.password;}catch{return false;}
+}

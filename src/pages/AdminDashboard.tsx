@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { CheckCircle2, ClipboardCheck, ExternalLink, LockKeyhole, RefreshCw, Search, ShieldCheck, XCircle } from "lucide-react";
 import { Link } from "react-router-dom";
+import { AdminBetaTools } from "@/components/AdminBetaTools";
 import { AdminSourceMonitor } from "@/components/AdminSourceMonitor";
 import { AdminAddJob } from "@/components/AdminAddJob";
 import { SiteFooter } from "@/components/layout/SiteFooter";
@@ -111,6 +112,7 @@ export function AdminDashboard() {
           <button className="site-button site-button-secondary" onClick={()=>setRefresh(n=>n+1)} disabled={loading||busy}><RefreshCw size={16}/> Refresh queue</button>
         </div>
         <AdminSourceMonitor refresh={refresh}/>
+        <AdminBetaTools refresh={refresh}/>
         <AdminAddJob onAdded={()=>{setStatus("draft");setSearch("");setQuery("");setOffset(0);setNotice("Singapore listing added as a draft.");setRefresh(n=>n+1);}}/>
         <div className="my-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {tabs.map(({status:s,label,icon:Icon})=><button key={s} type="button" aria-pressed={status===s} disabled={busy} onClick={()=>{setStatus(s);setOffset(0);setReview(null);}} className={`rounded-2xl border p-4 text-left transition ${status===s?"border-accent bg-accent/10":"border-border bg-card hover:border-muted"}`}>

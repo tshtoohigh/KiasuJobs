@@ -1,3 +1,4 @@
+import { AnalyticsPreference } from "@/components/BetaTools";
 import { NavLink } from "react-router-dom";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
@@ -21,7 +22,7 @@ export function AppShell({ items, children }: { items: NavItem[]; children: Reac
         <NavLink to={profile} aria-label="Your account" className="account-avatar">{initials}</NavLink>
       </div>
     </header>
-    <main className="dashboard-main">{children}</main>
+    <main className="dashboard-main">{children}<AnalyticsPreference compact/></main>
     <SiteFooter />
   </div>;
 }
