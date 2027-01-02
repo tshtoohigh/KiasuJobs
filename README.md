@@ -329,3 +329,7 @@ Deploy to Vercel with root directory `landing`, and set `NEXT_PUBLIC_SITE_URL` t
 `vite.config.ts` sets `server.host = true`, so the dev server is reachable on your network. Run
 `npm run dev` and use the **Network** URL it prints (e.g. `http://192.168.1.20:5173`) on your phone.
 Both devices need to be on the same Wi-Fi.
+
+### Phase 3.8 — job freshness and opt-in employer feeds
+
+See [setup and verification](docs/phase-3.8-job-freshness.md) for v11, stale listing protection, the hourly sweep and the disabled Lever/Greenhouse adapters. Existing external jobs require a recorded human review; direct employer jobs keep the existing workflow.

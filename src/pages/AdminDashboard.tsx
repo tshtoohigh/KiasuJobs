@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { CheckCircle2, ClipboardCheck, ExternalLink, LockKeyhole, RefreshCw, Search, ShieldCheck, XCircle } from "lucide-react";
 import { Link } from "react-router-dom";
+import { AdminSourceMonitor } from "@/components/AdminSourceMonitor";
 import { AdminAddJob } from "@/components/AdminAddJob";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { WebsiteBrand } from "@/components/layout/WebsiteBrand";
@@ -8,7 +9,7 @@ import { Button, ErrorNotice, Spinner } from "@/components/ui";
 import { describeSupabaseError, supabase } from "@/lib/supabase";
 import { safeExternalJobUrl, providerName } from "@/lib/externalJobs";
 import { formatSalaryRange } from "@/lib/types";
-import type { AdminJob, AdminJobCounts, JobStatus } from "@/lib/types";
+import type { AdminJob, AdminJobCounts, AdminDuplicate, JobStatus } from "@/lib/types";
 import { useAuth } from "@/stores/useAuth";
 
 const tabs: {status: JobStatus; label: string; icon: typeof ClipboardCheck}[] = [
@@ -30,6 +31,8 @@ export function AdminDashboard() {
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const [review,setReview]=useState<AdminJob|null>(null);
+  const [duplicates,setDuplicates]=useState<AdminDuplicate[]>([]);
+  const [duplicateError,setDuplicateError]=useState(false);
   const [confirmed,setConfirmed]=useState(false);
   const [reason,setReason]=useState("");
   const [busy,setBusy]=useState(false);
@@ -63,11 +66,21 @@ export function AdminDashboard() {
     return ()=>{generation.current++;};
   },[access,status,query,offset,refresh]);
 
+  useEffect(()=>{
+    setDuplicates([]);setDuplicateError(false);
+    if(!review)return;
+    let active=true;
+    void supabase.rpc("admin_possible_duplicates",{p_job_id:review.id}).then(({data,error})=>{
+      if(active){setDuplicates(data??[]);setDuplicateError(!!error);}
+    },()=>{if(active)setDuplicateError(true);});
+    return ()=>{active=false;};
+  },[review?.id]);
+
   function open(job:AdminJob) {setReview(job);setConfirmed(false);setReason("");setNotice("");setError("");}
-  async function decide(action:"approve"|"reject"|"close") {
+  async function decide(action:"approve"|"reject"|"close"|"recheck") {
     if(!review||working.current)return;
-    if(action==="approve"&&!confirmed)return;
-    if(action!=="approve"&&!reason.trim())return;
+    if((action==="approve"||action==="recheck")&&!confirmed)return;
+    if((action==="reject"||action==="close")&&!reason.trim())return;
     working.current=true;setBusy(true);setError("");setNotice("");
     try {
       const {error}=await supabase.rpc("admin_moderate_job",{
@@ -75,7 +88,7 @@ export function AdminDashboard() {
         p_confirmed:confirmed,p_reason:reason.trim(),
       });
       if(error)throw error;
-      setNotice(action==="approve"?"Listing approved and published.":"Listing closed; it will no longer appear in discovery.");
+      setNotice(action==="approve"?"Listing approved and published.":action==="recheck"?"Availability review recorded.":"Listing closed; it will no longer appear in discovery.");
       setReview(null);setOffset(0);setRefresh(n=>n+1);
     }catch(e){setError(describeSupabaseError(e,"Could not update this listing. Refresh and try again."));}
     finally{working.current=false;setBusy(false);}
@@ -97,6 +110,7 @@ export function AdminDashboard() {
           <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Listing moderation</h1><p className="mt-2 text-sm text-muted">Review imported and employer-created jobs before they reach students.</p></div>
           <button className="site-button site-button-secondary" onClick={()=>setRefresh(n=>n+1)} disabled={loading||busy}><RefreshCw size={16}/> Refresh queue</button>
         </div>
+        <AdminSourceMonitor refresh={refresh}/>
         <AdminAddJob onAdded={()=>{setStatus("draft");setSearch("");setQuery("");setOffset(0);setNotice("Singapore listing added as a draft.");setRefresh(n=>n+1);}}/>
         <div className="my-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {tabs.map(({status:s,label,icon:Icon})=><button key={s} type="button" aria-pressed={status===s} disabled={busy} onClick={()=>{setStatus(s);setOffset(0);setReview(null);}} className={`rounded-2xl border p-4 text-left transition ${status===s?"border-accent bg-accent/10":"border-border bg-card hover:border-muted"}`}>
@@ -124,10 +138,13 @@ export function AdminDashboard() {
               <p className="mt-3 text-sm">{review.employment_type.replace(/_/g," ")} · {review.job_type} · {formatSalaryRange(review.salary_min,review.salary_max,review.salary_currency)}</p>
               {safeExternalJobUrl(review.external_url??review.employer_website)&&<a className="site-button site-button-secondary mt-4" href={safeExternalJobUrl(review.external_url??review.employer_website)!} target="_blank" rel="noopener noreferrer">Open original source <ExternalLink size={15}/></a>}
               {review.source!=="employer"&&<p className="mt-3 text-sm text-muted">Provider availability: {review.external_provider_status??"Not checked"}{review.external_status_checked_at?" · "+new Date(review.external_status_checked_at).toLocaleString():""}</p>}
+              {duplicates.length>0&&<aside className="mt-4 rounded-xl border border-amber-500/40 p-3 text-sm"><strong className="text-amber-300">Possible duplicate listings</strong><p className="mt-1 text-muted">Compare these before approving. Similar metadata is not proof they are the same vacancy.</p><ul className="mt-2 list-disc pl-5">{duplicates.map(d=><li key={d.id}>{d.title} · {providerName(d.source)} · {d.status}</li>)}</ul></aside>}
+              {duplicateError&&<p className="mt-3 text-xs text-muted">Duplicate check unavailable. Review the original listing manually.</p>}
               <h3 className="mt-5 font-semibold">Description</h3><p className="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed text-muted">{review.description}</p>
               {review.requirements.length>0&&<><h3 className="mt-4 font-semibold">Requirements</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">{review.requirements.map((item,i)=><li key={i} className="break-words">{item}</li>)}</ul></>}
               {review.status!=="closed"&&<div className="mt-6 space-y-4 border-t border-border pt-5">
                 {review.status==="draft"&&<><label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-4 w-4 accent-cyan-400" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} disabled={busy}/> I checked the employer, original listing, Singapore eligibility, age-appropriate duties, and current availability.</label><Button full loading={busy} disabled={!confirmed||busy||["closed","unknown"].includes(review.external_provider_status??"")} onClick={()=>void decide("approve")}>Approve &amp; publish</Button></>}
+                {review.status==="published"&&review.source!=="employer"&&<><label className="flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-4 w-4 accent-cyan-400" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} disabled={busy}/> I rechecked the original vacancy, availability and student suitability.</label><Button full loading={busy} disabled={!confirmed||busy||["closed","unknown"].includes(review.external_provider_status??"")} onClick={()=>void decide("recheck")}>Record fresh review</Button></>}
                 <label className="block text-sm font-semibold">Reason for rejection or closure<textarea className="mt-2 w-full rounded-xl border border-border bg-bg p-3 text-sm" value={reason} onChange={e=>setReason(e.target.value)} maxLength={500} rows={2} disabled={busy}/></label>
                 <button className="site-button site-button-secondary w-full text-red-300 disabled:opacity-50" disabled={!reason.trim()||busy} onClick={()=>void decide(review.status==="draft"?"reject":"close")}>{review.status==="draft"?"Reject listing":"Close listing"}</button>
               </div>}

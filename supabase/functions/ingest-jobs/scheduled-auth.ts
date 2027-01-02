@@ -4,7 +4,7 @@ export function scheduledMessage(timestamp: string, input: {source?: string; act
   if (!/^\d{10}$/.test(timestamp) || Math.abs(nowSeconds - Number(timestamp)) > 300 ||
       typeof input.dryRun !== "boolean" ||
       !((input.source === "jobicy" && ["import", "check-status"].includes(input.action ?? "")) ||
-        (input.source === "smartrecruiters" && input.action === "import"))) return null;
+        (["smartrecruiters","lever","greenhouse"].includes(input.source ?? "") && input.action === "import"))) return null;
   return [timestamp, input.source, input.action, String(input.dryRun)].join(".");
 }
 

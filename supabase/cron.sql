@@ -36,7 +36,7 @@ declare
 begin
   if p_source is null or p_action is null or p_dry_run is null or not (
     (p_source = 'jobicy' and p_action in ('import','check-status'))
-    or (p_source = 'smartrecruiters' and p_action = 'import')
+    or (p_source in ('smartrecruiters','lever','greenhouse') and p_action = 'import')
   ) then raise exception 'Unsupported scheduled source or action'; end if;
   select decrypted_secret into strict project_url from vault.decrypted_secrets where name='kiasujobs_project_url';
   select decrypted_secret into strict secret_value from vault.decrypted_secrets where name='kiasujobs_ingest_secret';
@@ -72,6 +72,13 @@ commit;
 -- Optional, ONLY after employer/provider permission, source configuration and a successful dry run:
 -- select cron.schedule('kiasujobs-smartrecruiters-import','17 */6 * * *',
 --   $$select public.schedule_kiasujobs_ingest('smartrecruiters','import',false);$$);
+
+-- After v11, run the separate freshness schedule (supabase/cron-freshness.sql).
+-- Optional additional authorised employer feeds (preview BEFORE enabling):
+-- select cron.schedule('kiasujobs-lever-import','19 */6 * * *',
+--   $$select public.schedule_kiasujobs_ingest('lever','import',false);$$);
+-- select cron.schedule('kiasujobs-greenhouse-import','23 */6 * * *',
+--   $$select public.schedule_kiasujobs_ingest('greenhouse','import',false);$$);
 
 -- Inspect schedules:
 -- select jobid, jobname, schedule, active from cron.job where jobname like 'kiasujobs-%';

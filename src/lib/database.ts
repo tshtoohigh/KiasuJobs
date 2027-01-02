@@ -11,6 +11,8 @@ import type {
   CatalogueJob,
   AdminJob,
   AdminJobCounts,
+  AdminSourceInventory,
+  AdminDuplicate,
   Application,
   EmployerProfile,
   JobApplicantDetail,
@@ -115,8 +117,10 @@ export interface Database {
       admin_add_singapore_job: { Args: { p_title: string; p_company: string; p_url: string; p_description: string; p_employment: EmploymentType; p_workplace: JobType; p_location: string; p_industry: string }; Returns: string };
       is_job_admin: { Args: Record<string, never>; Returns: boolean };
       admin_list_jobs: { Args: { p_status: JobStatus; p_search: string; p_offset: number }; Returns: DbRow<AdminJob>[] };
+      admin_source_inventory: { Args: Record<string, never>; Returns: DbRow<AdminSourceInventory>[] };
+      admin_possible_duplicates: { Args: { p_job_id: string }; Returns: DbRow<AdminDuplicate>[] };
       admin_job_counts: { Args: Record<string, never>; Returns: DbRow<AdminJobCounts>[] };
-      admin_moderate_job: { Args: { p_job_id: string; p_expected_updated_at: string; p_action: "approve" | "reject" | "close"; p_confirmed: boolean; p_reason: string }; Returns: JobStatus };
+      admin_moderate_job: { Args: { p_job_id: string; p_expected_updated_at: string; p_action: "approve" | "reject" | "close" | "recheck"; p_confirmed: boolean; p_reason: string }; Returns: JobStatus };
 
       get_job_feed: {
         Args: { p_limit?: number; p_exclude?: string[] };

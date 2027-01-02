@@ -16,6 +16,8 @@ async function setup(page:Page,allowed:boolean,initiallySignedIn=true){
     if(path==="/rest/v1/users")return json([{...fakeUser,full_name:"Test account",role:"seeker",onboarding_completed:true,avatar_url:null,updated_at:job.updated_at}]);
     if(path.endsWith("/search_published_jobs")) {const input=route.request().postDataJSON(); return json(input.p_query && input.p_query!=="Example" ? [] : [{...job,published_at:job.updated_at,is_external:true}]);}
     if(path.endsWith("/is_job_admin"))return json(allowed);
+    if(path.endsWith("/admin_source_inventory"))return json([{source:"jobicy",draft:status==="draft"?1:0,live:status==="published"?1:0,stale:0,closed:0,last_provider_check:null}]);
+    if(path.endsWith("/admin_possible_duplicates"))return json([{id:"duplicate-1",title:"Example internship",company_name:"Test Company",status:"draft",source:"lever"}]);
     if(path.endsWith("/admin_job_counts"))return json([{draft:status==="draft"?1:0,published:status==="published"?1:0,closed:0}]);
     if(path.endsWith("/admin_list_jobs"))return json(route.request().postDataJSON().p_status===status?[{...job,status}]:[]);
     if(path.endsWith("/admin_moderate_job")){decisions++;expect(allowed).toBe(true);expect(route.request().postDataJSON().p_confirmed).toBe(true);status="published";return json(status);}
@@ -29,7 +31,9 @@ test("admin can review and approve a draft, with confirmation",async({page})=>{
   const count=await setup(page,true);
   await page.goto("/admin");
   await expect(page.getByRole("heading",{name:"Listing moderation"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Job source inventory"})).toBeVisible();
   await page.getByRole("button",{name:/Example internship/}).click();
+  await expect(page.getByText("Possible duplicate listings")).toBeVisible();
   await expect(page.getByRole("button",{name:"Approve & publish"})).toBeDisabled();
   await page.getByRole("checkbox").check();
   await page.getByRole("button",{name:"Approve & publish"}).click();

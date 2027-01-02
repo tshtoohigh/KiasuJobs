@@ -126,3 +126,7 @@ that's intended, not a bug.
 - Jobicy: public feed; review current terms before enabling.
 - Other providers: disabled pending permission and coverage.
 - `pg_cron`: included
+
+## Phase 3.8 freshness migration
+
+After v10, follow [Phase 3.8](../docs/phase-3.8-job-freshness.md) to apply v11, schedule the sweep and redeploy the importer. External listings without a current recorded review return to draft; saved history is preserved.

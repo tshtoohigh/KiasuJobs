@@ -291,6 +291,8 @@ export interface AdminJob {
   status: JobStatus; updated_at: string;
 }
 export interface AdminJobCounts { draft: number; published: number; closed: number; }
+export interface AdminSourceInventory { source: string; draft: number; live: number; stale: number; closed: number; last_provider_check: string | null; }
+export interface AdminDuplicate { id: string; title: string; source: string; status: JobStatus; company_name: string | null; }
 
 /** Public catalogue projection: no employer account identifiers or private data. */
 export type CatalogueJob = Pick<JobFeedItem,"id"|"title"|"description"|"requirements"|"company_name"|"location"|"employment_type"|"job_type"|"salary_min"|"salary_max"|"salary_currency"|"industry"|"source"|"external_url"|"published_at"|"is_external">;

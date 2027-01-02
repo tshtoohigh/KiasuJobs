@@ -23,6 +23,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { jobicyQueries, mapJobicy, singaporeEligibility, parseJobicyStatuses, type JobicyRaw } from "./jobicy.ts";
 import { approvedCompanies, fetchSmartRecruiters } from "./smartrecruiters.ts";
+import { parseBoards, fetchEmployerBoards } from "./employer-boards.ts";
 import { verifyScheduled } from "./scheduled-auth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
 
@@ -79,7 +80,7 @@ interface NormalisedJob {
   company_name: string;
   company_logo_url: string | null;
   status: "draft";
-  published_at: string;
+  published_at: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -188,7 +189,7 @@ async function fetchJson(url: string, timeoutMs = 15000): Promise<unknown> {
   try {
     const response = await fetch(url, {
       signal: controller.signal,
-      redirect: url.startsWith("https://api.smartrecruiters.com/") ? "error" : "follow",
+      redirect: /^(https:\/\/(api\.smartrecruiters\.com|api\.lever\.co|boards-api\.greenhouse\.io)\/)/.test(url) ? "error" : "follow",
       headers: {
         Accept: "application/json",
         "User-Agent": "KiasuJobs/1.0 (job aggregator)",
@@ -446,6 +447,8 @@ serve(async (req: Request) => {
     { name: "remotive", run: fetchRemotive },
     { name: "arbeitnow", run: fetchArbeitnow },
     { name: "jobicy", run: fetchJobicy },
+    { name: "lever", run: () => fetchEmployerBoards("lever",parseBoards(Deno.env.get("INGEST_LEVER_BOARDS") ?? ""),fetchJson) },
+    { name: "greenhouse", run: () => fetchEmployerBoards("greenhouse",parseBoards(Deno.env.get("INGEST_GREENHOUSE_BOARDS") ?? ""),fetchJson) },
     { name: "smartrecruiters", run: () => fetchSmartRecruiters(approvedCompanies(Deno.env.get("INGEST_SMARTRECRUITERS_COMPANIES") ?? ""), fetchJson) },
     {
       name: "adzuna",
