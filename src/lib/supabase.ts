@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 
 import type { Database } from "./database";
+import { liveReleaseEnabled } from "./release";
 
 // Only public browser credentials belong in VITE_ variables.
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? "").trim();
@@ -12,7 +13,7 @@ function validProjectUrl(url: string) {
     return (parsed.protocol === "https:" || (parsed.protocol === "http:" && ["localhost","127.0.0.1","[::1]"].includes(parsed.hostname))) && !parsed.username && !parsed.password && !parsed.search && !parsed.hash && parsed.pathname === "/" && !parsed.hostname.includes("your-project");
   } catch { return false; }
 }
-export const isSupabaseConfigured = validProjectUrl(SUPABASE_URL) &&
+export const isSupabaseConfigured = liveReleaseEnabled && validProjectUrl(SUPABASE_URL) &&
   SUPABASE_ANON_KEY.length > 20 &&
   !SUPABASE_ANON_KEY.startsWith("sb_secret_") &&
   !SUPABASE_ANON_KEY.includes("YOUR-") && (() => {

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Bookmark, Check, ChevronUp, ExternalLink, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -182,6 +183,7 @@ export function SwipeDeck({ seekerId }: { seekerId: string }) {
         <p className="whitespace-pre-line leading-relaxed text-muted">{queue[0].description}</p>
         {queue[0].requirements.length > 0 && <><h3>Requirements</h3><ul className="requirements-list">{queue[0].requirements.map((r,i)=><li key={i}><Check size={15}/>{r}</li>)}</ul></>}
         <p className="mt-4 rounded-xl border border-border p-3 text-sm text-muted">{queue[0].is_external ? "External listing: apply on the original portal, or save it for later." : "Direct listing: confirm before submitting your profile and any attached résumé."}</p>
+        <Link className="text-sm text-muted hover:text-accent underline" to={`/support?topic=report&job=${encodeURIComponent(queue[0].id)}`}>Report this job</Link>
       </aside>
       <JobDetailsModal
         job={detailsJob?.id === topJobId && !busy ? detailsJob : null}

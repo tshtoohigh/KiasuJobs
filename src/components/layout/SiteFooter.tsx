@@ -11,6 +11,10 @@ export function SiteFooter() {
         <Link to="/">{signedIn ? "My dashboard" : "Home"}</Link>
         <Link to="/preview">Explore demo</Link>
         {!signedIn && <Link to="/signup?role=employer">For employers</Link>}
+        <Link to="/about">About</Link>
+        <Link to="/privacy">Privacy</Link>
+        <Link to="/safety">Job safety</Link>
+        <Link to="/support">Feedback & support</Link>
         <Link to="/admin/login" className="footer-admin-link"><ShieldCheck size={15} aria-hidden="true"/>Admin login</Link>
       </nav>
       <span className="site-footer-copyright">© {new Date().getFullYear()} KiasuJobs</span>

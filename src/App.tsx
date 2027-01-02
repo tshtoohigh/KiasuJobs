@@ -26,6 +26,7 @@ import { SeekerProfile } from "@/pages/SeekerProfile";
 import { SetupNotice } from "@/pages/SetupNotice";
 import { WebsiteHome, PublicHeader } from "@/pages/WebsiteHome";
 import { WebsitePreview } from "@/pages/WebsitePreview";
+import { SiteInfo, type InfoPage } from "@/pages/SiteInfo";
 
 const SEEKER_NAV: NavItem[] = [
   { to: "/", label: "Discover", icon: <Briefcase className="h-5 w-5" /> },
@@ -66,6 +67,8 @@ export function App() {
 
   // Preview never creates a session or accesses real data.
   if (location.pathname === "/preview") return <WebsitePreview />;
+  const infoPage = location.pathname.slice(1);
+  if (["about", "privacy", "safety", "support"].includes(infoPage)) return <SiteInfo key={infoPage} page={infoPage as InfoPage} />;
   if (!isSupabaseConfigured) {
     if (location.pathname === "/signin" || location.pathname === "/signup" || adminRoute) return <div className="website"><PublicHeader/><div className="site-main preview-main"><div className="website-notice"><div><strong>Live accounts are not connected yet</strong><p>You can still explore the interactive demo, which uses fictional jobs.</p></div></div><Link className="site-button site-button-primary mt-5" to="/preview">Explore the demo</Link>{import.meta.env.DEV && <SetupNotice />}</div><SiteFooter /></div>;
     return <WebsiteHome />;

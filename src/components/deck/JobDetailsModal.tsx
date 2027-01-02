@@ -1,5 +1,6 @@
 import { ExternalLink, X } from "lucide-react";
 import { useEffect } from "react";
+import { Link } from "react-router-dom";
 import { safeExternalJobUrl, providerName } from "@/lib/externalJobs";
 
 import {
@@ -155,6 +156,7 @@ export function JobDetailsModal({
               ? `Listed via ${sourceLabel}. Apply on the original website directly, or save privately for later. No resume is sent by KiasuJobs.`
               : `Applying sends your saved resume and profile to ${job.company_name}.`}
           </p>
+          <Link className="mt-3 block text-sm text-muted underline hover:text-accent" to={`/support?topic=report&job=${encodeURIComponent(job.id)}`} onClick={onClose}>Report this job</Link>
           {originalUrl && <a href={originalUrl} target="_blank" rel="noopener noreferrer" className="site-button site-button-primary mt-3 w-full"><ExternalLink size={17}/> Apply on {providerName(job.source)}</a>}
         </div>
 

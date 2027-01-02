@@ -3,18 +3,21 @@ import { Link } from "react-router-dom";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { WebsiteBrand } from "@/components/layout/WebsiteBrand";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { useAuth } from "@/stores/useAuth";
 
 export function PublicHeader() {
+  const signedIn = useAuth(state => Boolean(state.session));
   return <header className="site-header">
     <div className="site-header-inner">
       <WebsiteBrand />
       <nav aria-label="Website navigation" className="public-nav">
         <Link to="/preview">Explore jobs</Link>
-        <Link to="/signup?role=employer" className="hidden sm:inline-flex">For employers</Link>
+        {!signedIn && <Link to="/signup?role=employer" className="hidden sm:inline-flex">For employers</Link>}
       </nav>
       <div className="flex items-center gap-2">
+        {signedIn ? <Link to="/" className="site-button site-button-primary">My dashboard <ArrowRight size={16}/></Link> : <>
         <Link to="/signin" className="site-button site-button-quiet">Sign in</Link>
-        <Link to="/signup" className="site-button site-button-primary public-start">Get started <ArrowRight size={16} /></Link>
+        <Link to="/signup" className="site-button site-button-primary public-start">Get started <ArrowRight size={16} /></Link></>}
       </div>
     </div>
   </header>;
@@ -26,7 +29,7 @@ export function WebsiteHome() {
     <main className="site-main">
       <section className="site-hero">
         <div className="hero-content">
-          <div className="site-kicker"><span className="status-dot" /> Built for students in Singapore</div>
+          <div className="site-kicker"><span className="status-dot" /> Singapore student job discovery · Beta</div>
           <h1>Find work that<br className="hidden lg:block" /> fits <span>your life.</span></h1>
           <p>Discover internships, part-time roles and entry-level opportunities in one place. Find a role you like, save it, or apply directly when you're ready.</p>
           <div className="hero-actions">

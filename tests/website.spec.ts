@@ -76,3 +76,24 @@ test("footer provides an admin entry point without a database", async ({page})=>
   await expect(page.getByText("Live accounts are not connected yet")).toBeVisible();
   await expect(page.getByRole("button",{name:"Approve & publish"})).toHaveCount(0);
 });
+
+test("public support and safety pages work without accounts", async ({page})=>{
+  await page.goto("/");
+  const footer=page.getByRole("navigation",{name:"Footer navigation"});
+  await footer.getByRole("link",{name:"Privacy",exact:true}).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await expect(page.getByRole("heading",{name:"Privacy and your data"})).toBeVisible();
+  await page.getByRole("link",{name:"Privacy or account request"}).click();
+  await expect(page.getByRole("heading",{name:"Privacy or account request"})).toBeVisible();
+  await expect(page.getByText("Support is not set up yet")).toBeVisible();
+  await page.goto("/safety");
+  await expect(page.getByRole("heading",{name:"Safe job searching"})).toBeVisible();
+  await page.getByRole("link",{name:"Report a listing"}).click();
+  await expect(page.getByRole("heading",{name:"Report a listing"})).toBeVisible();
+  await page.goto("/support?topic=report&job=test-reference");
+  await expect(page.getByText("Listing reference: test-reference")).toBeVisible();
+  await expect(page.getByRole("link",{name:"Open email draft"})).toHaveCount(0);
+  await footer.getByRole("link",{name:"About",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"About KiasuJobs"})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

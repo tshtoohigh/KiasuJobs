@@ -113,6 +113,10 @@ Open the local URL shown in the terminal (normally [http://localhost:4173](http:
 
 For phone testing, see [Testing on your phone over Wi-Fi](#testing-on-your-phone-over-wi-fi).
 
+## Public beta launch — Phase 3
+
+Follow [the public beta launch checklist](docs/public-beta-launch.md) for the hosted demo, support setup, real-account release gates and rollback plan. Production builds default to demo. To intentionally enable live authentication after the gates pass, configure `VITE_RELEASE_MODE=live`, `VITE_PUBLIC_BETA_READY=true`, a monitored public `VITE_SUPPORT_EMAIL`, and the correct public Supabase values. Do not use secrets in frontend variables.
+
 ## Website beta and testers
 
 - Desktop and mobile use the same responsive website.

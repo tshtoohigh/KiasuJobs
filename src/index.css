@@ -189,3 +189,14 @@
 .demo-decision-stamp { position:absolute; top:18px; pointer-events:none; border:2px solid currentColor; border-radius:8px; padding:6px 12px; font-weight:800; background:#121c2b; }
 .demo-save-stamp { left:16px; color:#22e88a; transform:rotate(-8deg); }
 .demo-skip-stamp { right:16px; color:#ff7388; transform:rotate(8deg); }
+
+/* Public beta information and support pages. */
+.info-page { max-width: 920px; flex: 1; padding-top: 32px; padding-bottom: 56px; }
+.info-back { display: inline-flex; gap: 8px; align-items: center; color: #aebad0; font-size: 14px; }
+.info-back:hover { color: #22f0ff; }
+.info-heading { margin: 28px 0; }
+.info-heading h1 { font-size: clamp(32px, 5vw, 48px); font-weight: 800; line-height: 1.14; margin-top: 12px; }
+.info-content { display: flex; flex-direction: column; gap: 14px; color: #aebad0; line-height: 1.7; overflow-wrap: anywhere; }
+.info-content h2 { margin-top: 12px; font-size: 20px; color: #fff; font-weight: 700; }
+.info-content ul { list-style: disc; padding-left: 24px; }
+.info-content .site-button { align-self: flex-start; }

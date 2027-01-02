@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { safeExternalJobUrl, providerName } from "@/lib/externalJobs";
 import { ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -79,6 +80,7 @@ function SavedJobsList({ userId }: { userId: string }) {
                   Apply on {providerName(job.source)} <ExternalLink className="h-4 w-4" />
                 </a>
               ) : null}
+              <Link className="mt-3 block text-sm text-muted underline hover:text-accent" to={`/support?topic=report&job=${encodeURIComponent(job.job_id)}`}>Report this job</Link>
               <div className="mt-3">
                 <Button full variant="secondary" disabled={busyJob !== null} loading={busyJob === job.job_id}
                   onClick={() => void report(job)}>

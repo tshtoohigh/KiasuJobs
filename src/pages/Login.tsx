@@ -170,6 +170,7 @@ export function Login({ initialMode = "signin", adminOnly = false }: { initialMo
         autoComplete={mode === "signup" ? "new-password" : "current-password"}
       />
 
+      {mode === "signup" && <p className="mb-4 text-xs leading-relaxed text-muted">Review our <Link to="/privacy" className="text-accent underline">privacy information</Link> and <Link to="/safety" className="text-accent underline">job safety guidelines</Link> before creating an account.</p>}
       <Button
         onClick={() => void submit()}
         loading={busy === "email"}
