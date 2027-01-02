@@ -7,6 +7,6 @@ export function safeExternalJobUrl(value: string | null | undefined): string | n
 }
 
 export function providerName(source: string): string {
-  const names: Record<string,string> = {adzuna:"Adzuna",remotive:"Remotive",arbeitnow:"Arbeitnow",jobicy:"Jobicy",jobstreet:"JobStreet",indeed:"Indeed",employer:"Employer website"};
+  const names: Record<string,string> = {adzuna:"Adzuna",remotive:"Remotive",arbeitnow:"Arbeitnow",jobicy:"Jobicy",jobstreet:"JobStreet",indeed:"Indeed",curated:"Employer website",employer:"Employer website"};
   return names[source] ?? "original website";
 }

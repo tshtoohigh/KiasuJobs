@@ -113,7 +113,7 @@ Open the local URL shown in the terminal (normally [http://localhost:4173](http:
 
 For phone testing, see [Testing on your phone over Wi-Fi](#testing-on-your-phone-over-wi-fi).
 
-## Public beta launch — Phase 3
+## Singapore job catalogue — Phase 3\n\nThe public `/jobs` route provides Singapore-first job search alongside the personalized swipe deck. Apply `supabase/upgrade-v10-singapore-catalogue.sql` after v9. Administrators can add original employer links as drafts and approve eligible listings. See [Singapore candidate shortlist and sourcing instructions](docs/singapore-job-candidates.md). No real jobs are added by the migration itself.\n\n## Public beta launch — Phase 3
 
 Follow [the public beta launch checklist](docs/public-beta-launch.md) for the hosted demo, support setup, real-account release gates and rollback plan. Production builds default to demo. To intentionally enable live authentication after the gates pass, configure `VITE_RELEASE_MODE=live`, `VITE_PUBLIC_BETA_READY=true`, a monitored public `VITE_SUPPORT_EMAIL`, and the correct public Supabase values. Do not use secrets in frontend variables.
 
@@ -134,7 +134,7 @@ See [website beta development log](docs/website-beta.md) for the redesign and ch
 3. New query → paste `supabase/upgrade-v2.sql` → **Run**. This adds real-job ingestion support,
    the resume AI fields, and match scoring.
 4. New query → paste `supabase/upgrade-v3-applications.sql` → **Run** after backing up and testing on staging. Separates private saves from internal applications.
-5. Apply `supabase/upgrade-v4-resume-privacy.sql` then `supabase/upgrade-v5-beta-auth.sql`, then `supabase/upgrade-v6-import-review.sql` and `supabase/upgrade-v7-import-readiness.sql`, then `supabase/upgrade-v8-jobicy-status.sql` and `supabase/upgrade-v9-admin-moderation.sql`.
+5. Apply `supabase/upgrade-v4-resume-privacy.sql` then `supabase/upgrade-v5-beta-auth.sql`, then `supabase/upgrade-v6-import-review.sql` and `supabase/upgrade-v7-import-readiness.sql`, then `supabase/upgrade-v8-jobicy-status.sql` and `supabase/upgrade-v9-admin-moderation.sql`, then `supabase/upgrade-v10-singapore-catalogue.sql`.
 6. For disposable local/staging databases only, run `supabase/seed.sql`. Never use the shared demo passwords in production.
 7. Go to **Settings → API** and copy:
    - **Project URL**

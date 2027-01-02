@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { CheckCircle2, ClipboardCheck, ExternalLink, LockKeyhole, RefreshCw, Search, ShieldCheck, XCircle } from "lucide-react";
 import { Link } from "react-router-dom";
+import { AdminAddJob } from "@/components/AdminAddJob";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { WebsiteBrand } from "@/components/layout/WebsiteBrand";
 import { Button, ErrorNotice, Spinner } from "@/components/ui";
@@ -96,6 +97,7 @@ export function AdminDashboard() {
           <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Listing moderation</h1><p className="mt-2 text-sm text-muted">Review imported and employer-created jobs before they reach students.</p></div>
           <button className="site-button site-button-secondary" onClick={()=>setRefresh(n=>n+1)} disabled={loading||busy}><RefreshCw size={16}/> Refresh queue</button>
         </div>
+        <AdminAddJob onAdded={()=>{setStatus("draft");setSearch("");setQuery("");setOffset(0);setNotice("Singapore listing added as a draft.");setRefresh(n=>n+1);}}/>
         <div className="my-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {tabs.map(({status:s,label,icon:Icon})=><button key={s} type="button" aria-pressed={status===s} disabled={busy} onClick={()=>{setStatus(s);setOffset(0);setReview(null);}} className={`rounded-2xl border p-4 text-left transition ${status===s?"border-accent bg-accent/10":"border-border bg-card hover:border-muted"}`}>
             <div className="flex items-center justify-between gap-2 text-sm text-muted">{label}<Icon size={18} className={s==="published"?"text-green":s==="closed"?"text-muted":"text-accent"}/></div><div className="mt-2 text-3xl font-bold tabular-nums text-white">{counts[s]}</div>

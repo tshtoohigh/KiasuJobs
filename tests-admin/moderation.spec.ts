@@ -14,6 +14,7 @@ async function setup(page:Page,allowed:boolean,initiallySignedIn=true){
     if(route.request().method()==="OPTIONS") {await route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"*"}});return;}
     const json=(value:unknown)=>route.fulfill({json:value,headers:{"access-control-allow-origin":"*"}});
     if(path==="/rest/v1/users")return json([{...fakeUser,full_name:"Test account",role:"seeker",onboarding_completed:true,avatar_url:null,updated_at:job.updated_at}]);
+    if(path.endsWith("/search_published_jobs")) {const input=route.request().postDataJSON(); return json(input.p_query && input.p_query!=="Example" ? [] : [{...job,published_at:job.updated_at,is_external:true}]);}
     if(path.endsWith("/is_job_admin"))return json(allowed);
     if(path.endsWith("/admin_job_counts"))return json([{draft:status==="draft"?1:0,published:status==="published"?1:0,closed:0}]);
     if(path.endsWith("/admin_list_jobs"))return json(route.request().postDataJSON().p_status===status?[{...job,status}]:[]);
@@ -66,4 +67,15 @@ test("signed-in administrator can open moderation from the footer",async({page})
   await page.getByRole("navigation",{name:"Footer navigation"}).getByRole("link",{name:"Admin login"}).click();
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("heading",{name:"Listing moderation"})).toBeVisible();
+});
+
+test("public job catalogue shows approved listing and search filters",async({page})=>{
+  await setup(page,true,false);
+  await page.goto("/jobs");
+  await expect(page.getByRole("heading",{name:"Example internship",exact:true}).first()).toBeVisible();
+  await expect(page.getByRole("link",{name:"Apply on Jobicy"})).toHaveAttribute("href",job.external_url);
+  await expect(page.getByRole("link",{name:"Sign in to save"})).toBeVisible();
+  await page.getByLabel("Job title, company or keyword").fill("unmatched");
+  await page.getByRole("button",{name:"Search jobs"}).click();
+  await expect(page.getByRole("heading",{name:"No matching jobs yet"})).toBeVisible();
 });

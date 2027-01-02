@@ -8,6 +8,7 @@ import type {
 } from "./enums";
 import type {
   AppUser,
+  CatalogueJob,
   AdminJob,
   AdminJobCounts,
   Application,
@@ -110,6 +111,8 @@ export interface Database {
       };
     };
     Functions: {
+      search_published_jobs: { Args: { p_query: string; p_employment: string; p_workplace: string; p_location: string; p_offset: number }; Returns: DbRow<CatalogueJob>[] };
+      admin_add_singapore_job: { Args: { p_title: string; p_company: string; p_url: string; p_description: string; p_employment: EmploymentType; p_workplace: JobType; p_location: string; p_industry: string }; Returns: string };
       is_job_admin: { Args: Record<string, never>; Returns: boolean };
       admin_list_jobs: { Args: { p_status: JobStatus; p_search: string; p_offset: number }; Returns: DbRow<AdminJob>[] };
       admin_job_counts: { Args: Record<string, never>; Returns: DbRow<AdminJobCounts>[] };

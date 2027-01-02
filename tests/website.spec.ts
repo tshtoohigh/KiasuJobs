@@ -97,3 +97,14 @@ test("public support and safety pages work without accounts", async ({page})=>{
   await expect(page.getByRole("heading",{name:"About KiasuJobs"})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test("real job catalogue route renders with filters and honest unconfigured state",async({page})=>{
+  await page.goto("/jobs");
+  await expect(page.getByRole("heading",{name:"Find your next job."})).toBeVisible();
+  await expect(page.getByLabel("Job location")).toHaveValue("singapore");
+  await page.getByLabel("Employment type").selectOption("internship");
+  await page.getByLabel("Job title, company or keyword").fill("engineering");
+  await page.getByRole("button",{name:"Search jobs"}).click();
+  await expect(page.getByText("Live jobs are not connected yet")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

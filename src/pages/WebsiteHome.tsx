@@ -11,7 +11,7 @@ export function PublicHeader() {
     <div className="site-header-inner">
       <WebsiteBrand />
       <nav aria-label="Website navigation" className="public-nav">
-        <Link to="/preview">Explore jobs</Link>
+        <Link to="/jobs">Find jobs</Link>
         {!signedIn && <Link to="/signup?role=employer" className="hidden sm:inline-flex">For employers</Link>}
       </nav>
       <div className="flex items-center gap-2">
@@ -33,6 +33,7 @@ export function WebsiteHome() {
           <h1>Find work that<br className="hidden lg:block" /> fits <span>your life.</span></h1>
           <p>Discover internships, part-time roles and entry-level opportunities in one place. Find a role you like, save it, or apply directly when you're ready.</p>
           <div className="hero-actions">
+            {isSupabaseConfigured && <Link className="site-button site-button-primary" to="/jobs">Browse real jobs <ArrowRight size={19}/></Link>}
             <Link to="/preview" className="site-button site-button-primary">Explore the demo <ArrowRight size={19}/></Link>
             <Link to="/signup" className="site-button site-button-secondary">Create an account</Link>
           </div>

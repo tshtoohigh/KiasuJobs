@@ -45,7 +45,7 @@ export function JobCard({ job }: { job: JobFeedItem }) {
             {job.is_external ? (
               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-muted-dark">
                 <ExternalLink className="h-3 w-3" />
-                via {SOURCE_LABELS[job.source] ?? job.source}
+                via {SOURCE_LABELS[job.source] ?? (job.source==="curated"?"Employer website":job.source)}
               </span>
             ) : null}
           </div>

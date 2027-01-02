@@ -9,6 +9,7 @@ export function SiteFooter() {
     <footer className="site-footer">
       <nav aria-label="Footer navigation" className="site-footer-links">
         <Link to="/">{signedIn ? "My dashboard" : "Home"}</Link>
+        <Link to="/jobs">Find jobs</Link>
         <Link to="/preview">Explore demo</Link>
         {!signedIn && <Link to="/signup?role=employer">For employers</Link>}
         <Link to="/about">About</Link>

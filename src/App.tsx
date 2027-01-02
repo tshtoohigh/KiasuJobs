@@ -26,6 +26,7 @@ import { SeekerProfile } from "@/pages/SeekerProfile";
 import { SetupNotice } from "@/pages/SetupNotice";
 import { WebsiteHome, PublicHeader } from "@/pages/WebsiteHome";
 import { WebsitePreview } from "@/pages/WebsitePreview";
+import { JobCatalogue } from "@/pages/JobCatalogue";
 import { SiteInfo, type InfoPage } from "@/pages/SiteInfo";
 
 const SEEKER_NAV: NavItem[] = [
@@ -66,6 +67,7 @@ export function App() {
   }, [init]);
 
   // Preview never creates a session or accesses real data.
+  if (location.pathname === "/jobs") return <JobCatalogue />;
   if (location.pathname === "/preview") return <WebsitePreview />;
   const infoPage = location.pathname.slice(1);
   if (["about", "privacy", "safety", "support"].includes(infoPage)) return <SiteInfo key={infoPage} page={infoPage as InfoPage} />;
