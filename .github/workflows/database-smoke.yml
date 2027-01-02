@@ -1,0 +1,101 @@
+name: Database migration smoke test
+on:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig*.json'
+      - 'vercel.json'
+      - 'public/**'
+      - 'index.html'
+      - 'tests/**'
+      - 'playwright.config.ts'
+      - 'playwright.admin.config.ts'
+      - 'tests-admin/**'
+      - '.github/workflows/database-smoke.yml'
+  push:
+    branches: ['phase1-foundation']
+permissions:
+  contents: read
+concurrency:
+  group: foundation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: '2.117.0'
+      - name: Initialize disposable Supabase project
+        run: |
+          supabase init
+          mkdir -p supabase/migrations
+          cp supabase/schema.sql supabase/migrations/20261226000001_schema.sql
+          printf '%s\n' '-- CI uses dedicated test fixtures after startup' > supabase/seed.sql
+      - name: Start local Supabase
+        run: supabase start
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Apply v2–v12 upgrades and regression tests
+        env:
+          PGCONNECT_TIMEOUT: 15
+        run: |
+          db="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v2.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v2.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/upgrade-v2-smoke.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/legacy-external-fixture.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v3-applications.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v3-applications.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/application-integrity.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v4-resume-privacy.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v4-resume-privacy.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v5-beta-auth.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v5-beta-auth.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/beta-privacy.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v6-import-review.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v6-import-review.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/import-review.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v7-import-readiness.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v7-import-readiness.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/import-readiness.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v8-jobicy-status.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v8-jobicy-status.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/jobicy-status.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v9-admin-moderation.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v9-admin-moderation.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/admin-moderation.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v10-singapore-catalogue.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v10-singapore-catalogue.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/singapore-catalogue.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v11-job-freshness.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v11-job-freshness.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/job-freshness.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v12-beta-readiness.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/upgrade-v12-beta-readiness.sql
+          psql "$db" -v ON_ERROR_STOP=1 -f supabase/tests/beta-readiness.sql
+      - name: Stop local Supabase
+        if: always()
+        run: if command -v supabase >/dev/null 2>&1; then supabase stop --no-backup; fi
+  web-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: node --experimental-strip-types --test supabase/tests/*.test.mjs
+      - run: npm run build
+      - name: Install browser for website smoke tests
+        run: npx playwright install --with-deps chromium
+      - name: Test website on desktop and mobile
+        run: npm run test:web
+      - name: Test moderation UI with mocked API on desktop and mobile
+        run: npx playwright test --config playwright.admin.config.ts

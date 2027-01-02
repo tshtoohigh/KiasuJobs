@@ -94,7 +94,7 @@ export function NewJob() {
     <Page>
       <PageHeader
         title="Post a job"
-        subtitle="Published roles appear in matching candidates' decks immediately."
+        subtitle="During beta, every listing is reviewed before publication."
       />
 
       {error ? <ErrorNotice message={error} /> : null}
@@ -197,13 +197,10 @@ export function NewJob() {
       </section>
 
       <div className="flex flex-col gap-2 pb-2">
-        <Button onClick={() => void submit("published")} loading={busy} full>
-          Publish job
-        </Button>
+        <p className="text-sm text-muted">Save your listing for review. It will not appear to students until approved.</p>
         <Button
-          variant="secondary"
           onClick={() => void submit("draft")}
-          disabled={busy}
+          loading={busy}
           full
         >
           Save as draft

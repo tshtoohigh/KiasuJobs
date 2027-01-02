@@ -1,5 +1,7 @@
 import { ExternalLink, X } from "lucide-react";
 import { useEffect } from "react";
+import { Link } from "react-router-dom";
+import { safeExternalJobUrl, providerName } from "@/lib/externalJobs";
 
 import {
   formatEmploymentType,
@@ -58,6 +60,7 @@ export function JobDetailsModal({
 
   const logo = job.company_logo_url ?? companyLogoUrl(job.company_logo_path);
   const sourceLabel = SOURCE_LABELS[job.source] ?? job.source;
+  const originalUrl=job.is_external ? safeExternalJobUrl(job.external_url) : null;
 
   return (
     <div
@@ -150,9 +153,11 @@ export function JobDetailsModal({
 
           <p className="mt-6 text-xs leading-relaxed text-muted-dark">
             {job.is_external
-              ? `Listed via ${sourceLabel}. Applying opens ${job.company_name}'s own application form, and KiasuJobs saves it to your tracker.`
+              ? `Listed via ${sourceLabel}. Apply on the original website directly, or save privately for later. No resume is sent by KiasuJobs.`
               : `Applying sends your saved resume and profile to ${job.company_name}.`}
           </p>
+          <Link className="mt-3 block text-sm text-muted underline hover:text-accent" to={`/support?topic=report&job=${encodeURIComponent(job.id)}`} onClick={onClose}>Report this job</Link>
+          {originalUrl && <a href={originalUrl} target="_blank" rel="noopener noreferrer" className="site-button site-button-primary mt-3 w-full"><ExternalLink size={17}/> Apply on {providerName(job.source)}</a>}
         </div>
 
         <div className="flex gap-3 border-t border-border p-4">
@@ -160,24 +165,9 @@ export function JobDetailsModal({
             Skip
           </Button>
 
-          {job.is_external && job.external_url ? (
-            // A real anchor, because this must open in a new tab. Doing it from
-            // a click handler after the swipe animation gets popup-blocked.
-            <a
-              href={job.external_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={onApply}
-              className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-bg transition hover:brightness-110"
-            >
-              Apply on site
-              <ExternalLink className="h-4 w-4" />
-            </a>
-          ) : (
-            <Button onClick={onApply} full>
-              Apply now
-            </Button>
-          )}
+          <Button onClick={onApply} full>
+            {job.is_external ? "Save job" : "Apply now"}
+          </Button>
         </div>
       </div>
     </div>

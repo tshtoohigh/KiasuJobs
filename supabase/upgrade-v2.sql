@@ -9,7 +9,10 @@
 --      the resume actually says instead of just recency.
 --
 -- Run this in the Supabase SQL Editor AFTER schema.sql.
--- Safe to run more than once — every statement is idempotent.
+-- Run on a fresh staging database first and back up existing data.
+-- This migration is transactional and can be rerun on the canonical schema.
+
+begin;
 -- ===========================================================================
 
 -- ---------------------------------------------------------------------------
@@ -35,26 +38,29 @@ comment on column public.job_postings.source is
 
 -- One row per provider job. Lets the ingest function upsert instead of
 -- duplicating on every run.
-create unique index if not exists job_postings_source_external_idx
-  on public.job_postings (source, external_id)
-  where external_id is not null;
+-- A plain unique index is required for PostgREST's ON CONFLICT
+-- (source, external_id) inference. PostgreSQL permits multiple NULL values in
+-- a standard unique index, so employer-created jobs remain unrestricted.
+drop index if exists public.job_postings_source_external_idx;
+create unique index if not exists job_postings_source_external_key
+  on public.job_postings (source, external_id);
 
 create index if not exists job_postings_source_idx on public.job_postings (source);
 
--- Either an employer owns it, or it came from a source with a link to apply.
-do $$
-begin
-  if not exists (
-    select 1 from pg_constraint where conname = 'job_postings_owner_or_source_check'
-  ) then
-    alter table public.job_postings
-      add constraint job_postings_owner_or_source_check check (
-        employer_id is not null
-        or (source <> 'employer' and external_url is not null)
-      );
-  end if;
-end
-$$;
+-- Prevent authenticated employer accounts from impersonating an imported
+-- source. Existing invalid rows intentionally abort this migration instead of
+-- being silently deleted or assigned to another source.
+alter table public.job_postings
+  drop constraint if exists job_postings_owner_or_source_check;
+alter table public.job_postings
+  add constraint job_postings_owner_or_source_check check (
+    (source = 'employer' and employer_id is not null
+      and external_id is null and external_url is null)
+    or
+    (source <> 'employer' and employer_id is null
+      and external_id is not null and trim(external_id) <> ''
+      and external_url is not null and external_url ~* '^https://[^[:space:]]+$')
+  );
 
 -- Ingested titles and descriptions are longer and messier than hand-typed ones.
 alter table public.job_postings drop constraint if exists job_postings_title_check;
@@ -88,7 +94,10 @@ comment on column public.seeker_profiles.ai_keywords is
 --     silently drop every ingested job (they have no employer profile).
 --   * Ranking is match_score first, recency second.
 -- ---------------------------------------------------------------------------
-create or replace function public.get_job_feed(
+-- PostgreSQL cannot replace a function in-place when OUT columns change.
+-- No CASCADE: unexpected dependencies must be handled explicitly.
+drop function if exists public.get_job_feed(int, uuid[]);
+create function public.get_job_feed(
   p_limit int default 10,
   p_exclude uuid[] default array[]::uuid[]
 )
@@ -228,6 +237,9 @@ as $$
   limit least(greatest(coalesce(p_limit, 10), 1), 30);
 $$;
 
+revoke all on function public.get_job_feed(int, uuid[]) from public, anon;
+grant execute on function public.get_job_feed(int, uuid[]) to authenticated;
+
 comment on function public.get_job_feed(int, uuid[]) is
   'Next page of swipeable cards for the current seeker: excludes already-decided '
   'jobs, applies saved preferences, and ranks by resume keyword overlap.';
@@ -256,11 +268,12 @@ select
   j.salary_max,
   j.salary_currency,
   j.status as job_status,
+  -- Preserve v1 view column names/order/types; append new fields only.
+  coalesce(e.company_name, j.company_name) as company_name,
+  e.company_logo_path,
   j.source,
   j.external_url,
   (j.employer_id is null) as is_external,
-  coalesce(e.company_name, j.company_name) as company_name,
-  e.company_logo_path,
   j.company_logo_url
 from public.applications a
 join public.job_postings j on j.id = a.job_id
@@ -296,3 +309,6 @@ as $$
 $$;
 
 revoke all on function public.close_stale_external_jobs() from public, anon, authenticated;
+grant execute on function public.close_stale_external_jobs() to service_role;
+
+commit;

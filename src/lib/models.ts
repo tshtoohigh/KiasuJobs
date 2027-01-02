@@ -41,8 +41,8 @@ export interface SeekerProfile {
   preferred_locations: string[];
   industries: string[];
 
-  // --- Extracted from the resume by the parse-resume function -------------
-  /** Plain text pulled out of the uploaded file, kept so we can re-parse. */
+  // --- Extracted locally from the resume -------------
+  /** Legacy field; must remain null after the v4 privacy migration. */
   resume_text: string | null;
   /** Lowercased terms that drive match scoring in `get_job_feed`. */
   ai_keywords: string[];
@@ -114,6 +114,26 @@ export interface Application {
   decided_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/** A private bookmark, never an employer-confirmed application. */
+export interface SavedExternalJob {
+  seeker_id: string;
+  job_id: string;
+  created_at: string;
+  self_reported_applied_at: string | null;
+}
+
+export interface SavedExternalJobDetail extends SavedExternalJob {
+  job_title: string;
+  company_name: string | null;
+  company_logo_url: string | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string;
+  job_status: JobStatus;
+  source: string;
+  external_url: string | null;
 }
 
 export interface JobSwipe {
@@ -258,3 +278,21 @@ export const STORAGE_BUCKETS = {
 
 export type StorageBucket =
   (typeof STORAGE_BUCKETS)[keyof typeof STORAGE_BUCKETS];
+
+// Only returned by the protected moderation RPC; no candidate data.
+export interface AdminJob {
+  id: string; title: string; description: string; requirements: string[];
+  company_name: string | null; employer_website: string | null; location: string;
+  employment_type: EmploymentType; job_type: JobType;
+  salary_min: number | null; salary_max: number | null; salary_currency: string;
+  source: string; external_url: string | null;
+  external_provider_status: "active" | "closed" | "unknown" | null;
+  external_status_checked_at: string | null;
+  status: JobStatus; updated_at: string;
+}
+export interface AdminJobCounts { draft: number; published: number; closed: number; }
+export interface AdminSourceInventory { source: string; draft: number; live: number; stale: number; closed: number; last_provider_check: string | null; }
+export interface AdminDuplicate { id: string; title: string; source: string; status: JobStatus; company_name: string | null; }
+
+/** Public catalogue projection: no employer account identifiers or private data. */
+export type CatalogueJob = Pick<JobFeedItem,"id"|"title"|"description"|"requirements"|"company_name"|"location"|"employment_type"|"job_type"|"salary_min"|"salary_max"|"salary_currency"|"industry"|"source"|"external_url"|"published_at"|"is_external">;

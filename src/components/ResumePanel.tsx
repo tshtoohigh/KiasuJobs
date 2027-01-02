@@ -7,6 +7,7 @@ import type { SeekerProfile } from "@/lib/types";
 import { setSeekerResume } from "@/services/profiles";
 import {
   ResumeTextError,
+  clearResumeInsights,
   analyseResume,
   extractResumeText,
   saveResumeInsights,
@@ -56,7 +57,7 @@ export function ResumePanel({
   const runAnalysis = async (text: string) => {
     setPhase("analysing");
     const insights = await analyseResume(text);
-    await saveResumeInsights(userId, text, insights);
+    await saveResumeInsights(userId, insights);
     await onChanged();
 
     showToast(
@@ -122,18 +123,27 @@ export function ResumePanel({
     }
   };
 
-  const onReanalyse = async () => {
-    if (!profile?.resume_text) return;
+  const removeAttachment = async () => {
     setError(null);
+    setPhase("uploading");
     try {
-      await runAnalysis(profile.resume_text);
+      await setSeekerResume(userId, null, null);
+      await onChanged();
+      showToast("Removed from future applications. Previously submitted copies are retained.", "info");
     } catch (caught) {
-      setError(
-        describeSupabaseError(caught, "Could not re-analyse your resume."),
-      );
-    } finally {
-      setPhase("idle");
-    }
+      setError(describeSupabaseError(caught));
+    } finally { setPhase("idle"); }
+  };
+
+  const clearMatching = async () => {
+    setError(null);
+    setPhase("analysing");
+    try {
+      await clearResumeInsights(userId);
+      await onChanged();
+    } catch (caught) {
+      setError(describeSupabaseError(caught));
+    } finally { setPhase("idle"); }
   };
 
   return (
@@ -157,11 +167,13 @@ export function ResumePanel({
           </p>
           <p className="mt-0.5 text-xs leading-relaxed text-muted-dark">
             {profile?.resume_path
-              ? "Attached to every application you send."
-              : "PDF works best — we read it to match you to jobs."}
+              ? "Attached only when you confirm an in-app application."
+              : "Optional PDF, up to 5 MB. Matching runs on your device."}
           </p>
         </div>
       </div>
+
+      <p className="mt-3 text-xs text-muted-dark">Your PDF is stored privately; only submitted versions are shared with the relevant employer. Matching saves skills and keywords, not raw text. Avoid including sensitive identifiers. Removing an attachment does not delete past submissions or stored copies.</p>
 
       {error ? (
         <p className="mt-3 rounded-lg border border-red/40 bg-red-dim p-3 text-xs leading-relaxed text-red">
@@ -172,7 +184,7 @@ export function ResumePanel({
       <input
         ref={fileInput}
         type="file"
-        accept=".pdf,.txt,.doc,.docx,application/pdf,text/plain"
+        accept=".pdf,application/pdf"
         className="hidden"
         onChange={(event) => void onPickFile(event.target.files?.[0])}
       />
@@ -187,12 +199,13 @@ export function ResumePanel({
           {profile?.resume_path ? "Replace" : "Upload resume"}
         </Button>
 
-        {profile?.resume_text && !busy ? (
-          <Button variant="ghost" onClick={() => void onReanalyse()}>
-            <Sparkles className="h-4 w-4" />
-            Re-analyse
+        {profile?.resume_path && !busy ? (
+          <Button variant="ghost" onClick={() => void removeAttachment()}>
+            Remove for future applications
           </Button>
         ) : null}
+        {!busy ? <Button variant="ghost" onClick={() => setShowPaste(!showPaste)}>Match from text</Button> : null}
+        {hasInsights && !busy ? <Button variant="ghost" onClick={() => void clearMatching()}>Clear matching keywords</Button> : null}
       </div>
 
       {busy ? (

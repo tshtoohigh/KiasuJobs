@@ -6,6 +6,7 @@ import type {
   JobPosting,
   JobPostingWithStats,
   JobStatus,
+  SavedExternalJob,
 } from "@/lib/types";
 
 /**
@@ -45,13 +46,21 @@ export async function applyToJob(
   return data;
 }
 
+/** External jobs are bookmarks. No applicant or resume is sent. */
+export async function saveExternalJob(jobId: string): Promise<SavedExternalJob> {
+  const { data, error } = await supabase.rpc("save_external_job", { p_job_id: jobId });
+  if (error) throw error;
+  if (!data) throw new Error("The server did not confirm the save.");
+  return data;
+}
+
 /** Left-swipe. Recorded so the card never resurfaces in the feed. */
 export async function skipJob(seekerId: string, jobId: string): Promise<void> {
   const { error } = await supabase
     .from("job_swipes")
     .upsert(
       { seeker_id: seekerId, job_id: jobId, direction: "left" },
-      { onConflict: "seeker_id,job_id" },
+      { onConflict: "seeker_id,job_id", ignoreDuplicates: true },
     );
 
   if (error) throw error;
@@ -75,7 +84,7 @@ export async function createJobPosting(
       job_type: input.job_type,
       employment_type: input.employment_type,
       industry: input.industry,
-      status: input.status ?? "published",
+      status: input.status ?? "draft",
     })
     .select("*")
     .single();
@@ -136,4 +145,11 @@ export async function updateJobStatus(
     .update({ status })
     .eq("id", jobId);
   if (error) throw error;
+}
+
+/** Undo only a skip, never an application or saved external job. RLS enforces ownership. */
+export async function undoSkip(seekerId: string,jobId: string): Promise<void> {
+  const {data,error}=await supabase.from("job_swipes").delete().eq("seeker_id",seekerId).eq("job_id",jobId).eq("direction","left").select("job_id");
+  if(error)throw error;
+  if(!data?.length)throw new Error("This skip is no longer available to undo.");
 }

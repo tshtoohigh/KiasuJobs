@@ -38,12 +38,16 @@ export async function uploadResume(
     );
   }
 
-  const path = `${userId}/${Date.now()}-resume.${fileExtension(file.name, "pdf")}`;
+  if (file.size === 0 || !file.name.toLowerCase().endsWith(".pdf") ||
+      await file.slice(0, 5).text() !== "%PDF-") {
+    throw new Error("Choose a valid PDF resume.");
+  }
+  const path = `${userId}/${crypto.randomUUID()}-resume.pdf`;
 
   const { error } = await supabase.storage
     .from(STORAGE_BUCKETS.resumes)
     .upload(path, file, {
-      contentType: file.type || "application/pdf",
+      contentType: "application/pdf",
       upsert: false,
     });
 

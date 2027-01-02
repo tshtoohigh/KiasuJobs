@@ -86,7 +86,7 @@ export function OnboardEmployer() {
   };
 
   return (
-    <div className="mx-auto h-full max-w-md overflow-y-auto p-6">
+    <div className="mx-auto my-8 w-full max-w-2xl rounded-2xl border border-border bg-card p-6 sm:p-9">
       <h1 className="text-2xl font-extrabold text-white">
         Tell us about your company
       </h1>

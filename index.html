@@ -1,34 +1,34 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" >
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
 
     <!-- PWA Meta -->
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#070A11" />
+    <meta name="theme-color" content="#f5f7f8" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="KiasuJobs" />
     <link rel="apple-touch-icon" href="/icons/icon-192.svg" />
 
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="/icons/icon-192.svg" />
 
-    <title>KiasuJobs — Swipe right to apply</title>
+    <title>KiasuJobs — Student job discovery</title>
     <meta
       name="description"
-      content="Swipe-to-apply job hunting. One role per card, your resume already attached."
+      content="Discover student-friendly jobs, save external listings, and choose when to apply."
     />
 
     <style>
       /* Prevent overscroll bounce on iOS */
       html,
       body {
-        overscroll-behavior: none;
+        overscroll-behavior-x: none;
       }
       /* Safe area padding for notched phones */
       body {
@@ -37,7 +37,7 @@
       }
       /* The deck drags horizontally, so never let the browser hijack it */
       .swipe-surface {
-        touch-action: none;
+        touch-action: pan-y;
         -webkit-user-select: none;
         user-select: none;
       }

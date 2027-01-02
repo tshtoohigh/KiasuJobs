@@ -31,7 +31,7 @@ export function JobCard({ job }: { job: JobFeedItem }) {
   const logo = job.company_logo_url ?? companyLogoUrl(job.company_logo_path);
 
   return (
-    <div className="flex h-full flex-col gap-3 p-6">
+    <div className="flex h-full min-w-0 flex-col gap-3 overflow-hidden p-5 sm:p-6">
       <div className="flex items-start gap-3">
         <CompanyLogo name={job.company_name} url={logo} size={52} />
         <div className="min-w-0 flex-1">
@@ -45,7 +45,7 @@ export function JobCard({ job }: { job: JobFeedItem }) {
             {job.is_external ? (
               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-muted-dark">
                 <ExternalLink className="h-3 w-3" />
-                via {SOURCE_LABELS[job.source] ?? job.source}
+                via {SOURCE_LABELS[job.source] ?? (job.source==="curated"?"Employer website":job.source)}
               </span>
             ) : null}
           </div>
@@ -53,7 +53,7 @@ export function JobCard({ job }: { job: JobFeedItem }) {
         <MatchBadge score={job.match_score} />
       </div>
 
-      <h2 className="text-2xl font-bold leading-tight text-white">
+      <h2 className="line-clamp-3 text-2xl font-bold leading-tight text-white">
         {job.title}
       </h2>
 
@@ -85,7 +85,7 @@ export function JobCard({ job }: { job: JobFeedItem }) {
       ) : null}
 
       <p className="mt-auto pt-2 text-center text-xs font-semibold text-muted-dark">
-        Tap for the full description
+        Click or tap for the full description
       </p>
     </div>
   );

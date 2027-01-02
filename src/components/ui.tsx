@@ -1,3 +1,4 @@
+import { isProjectLogoUrl } from "@/lib/supabase";
 import { Loader2 } from "lucide-react";
 import type {
   ButtonHTMLAttributes,
@@ -26,7 +27,7 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary: "bg-accent text-bg hover:brightness-110 font-semibold",
   secondary: "bg-surface text-white border border-border hover:bg-card-hover",
   ghost: "bg-transparent text-muted hover:text-white hover:bg-surface",
-  danger: "bg-red text-white hover:brightness-110 font-semibold",
+  danger: "bg-red text-[#ffffff] hover:brightness-110 font-semibold",
 };
 
 export function Button({
@@ -43,7 +44,7 @@ export function Button({
       type="button"
       disabled={disabled || loading}
       className={cn(
-        "inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-5 text-[15px] transition",
+        "inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg px-5 text-[15px] transition",
         "focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
         "disabled:cursor-not-allowed disabled:opacity-50",
         BUTTON_VARIANTS[variant],
@@ -213,9 +214,10 @@ export function CompanyLogo({
 }) {
   const style = { width: size, height: size };
 
-  if (url) {
+  if (url && isProjectLogoUrl(url)) {
     return (
       <img
+        referrerPolicy="no-referrer"
         src={url}
         alt={`${name} logo`}
         style={style}

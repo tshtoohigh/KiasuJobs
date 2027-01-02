@@ -9,18 +9,21 @@ import {
   setUserRole,
 } from "@/services/profiles";
 import type { AppUser, UserRole } from "@/lib/types";
+import { useJobQueue } from "./useJobQueue";
+import { useToast } from "./useToast";
 
 /**
  * Where the app should be, given the current auth state. `App.tsx` reads this
  * and renders the matching routes, so routing lives in exactly one place.
  */
 export type AuthStage =
-  "loading" | "signed-out" | "needs-role" | "needs-onboarding" | "ready";
+  "loading" | "error" | "signed-out" | "needs-role" | "needs-onboarding" | "ready";
 
 interface AuthState {
   session: Session | null;
   appUser: AppUser | null;
   initialising: boolean;
+  authError: boolean;
 
   init: () => () => void;
   signInWithEmail: (email: string, password: string) => Promise<void>;
@@ -41,52 +44,54 @@ export const useAuth = create<AuthState>((set, get) => ({
   session: null,
   appUser: null,
   initialising: true,
+  authError: false,
 
   /**
    * Called once from App. Restores any stored session, then keeps it in sync.
    * Returns an unsubscribe function.
    */
   init: () => {
-    const loadUser = async (session: Session | null) => {
-      if (!session?.user) {
-        set({ appUser: null });
+    let active = true;
+    let generation = 0;
+    const timeout = window.setTimeout(() => {
+      if (active && get().initialising) {
+        generation++;
+        set({ initialising: false, authError: true });
+      }
+    }, 15000);
+    set({ initialising: true, authError: false });
+    // Supabase emits INITIAL_SESSION. Defer database calls until the auth
+    // callback exits so they do not contend for its session lock.
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      const ticket = ++generation;
+      const changed = get().session?.user.id !== session?.user.id;
+      if (changed) {
+        useJobQueue.getState().reset();
+        useToast.getState().dismiss();
+      }
+      set({ session, ...(changed ? { appUser: null } : {}), authError: false });
+      if (!session) {
+        set({ appUser: null, initialising: false });
         return;
       }
-      const meta = session.user.user_metadata ?? {};
-      const fullName =
-        typeof meta.full_name === "string" ? meta.full_name : null;
-      try {
-        // The trigger usually beat us here; this covers the OAuth race.
-        const row = await ensureAppUser(
-          session.user.id,
-          session.user.email ?? "",
-          fullName,
-        );
-        set({ appUser: row });
-      } catch {
-        set({ appUser: null });
-      }
-    };
-
-    void (async () => {
-      try {
-        const { data } = await supabase.auth.getSession();
-        set({ session: data.session });
-        await loadUser(data.session);
-      } catch {
-        set({ session: null, appUser: null });
-      } finally {
+      if (get().appUser && !changed) {
         set({ initialising: false });
+        return;
       }
-    })();
-
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      set({ session });
-      // Not awaited: the listener must stay synchronous.
-      void loadUser(session);
+      set({ initialising: true });
+      setTimeout(async () => {
+        if (!active || ticket !== generation) return;
+        try {
+          const meta = session.user.user_metadata ?? {};
+          const row = await ensureAppUser(session.user.id, session.user.email ?? "",
+            typeof meta.full_name === "string" ? meta.full_name : null);
+          if (active && ticket === generation) set({ appUser: row, initialising: false });
+        } catch {
+          if (active && ticket === generation) set({ appUser: null, authError: true, initialising: false });
+        }
+      }, 0);
     });
-
-    return () => data.subscription.unsubscribe();
+    return () => { active = false; window.clearTimeout(timeout); data.subscription.unsubscribe(); };
   },
 
   signInWithEmail: async (email, password) => {
@@ -140,7 +145,10 @@ export const useAuth = create<AuthState>((set, get) => ({
   },
 
   signOut: async () => {
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+    useJobQueue.getState().reset();
+    useToast.getState().dismiss();
     set({ session: null, appUser: null });
   },
 }));
@@ -149,8 +157,9 @@ export const useAuth = create<AuthState>((set, get) => ({
 export function useAuthStage(): AuthStage {
   return useAuth((state) => {
     if (state.initialising) return "loading";
+    if (state.authError) return "error";
     if (!state.session) return "signed-out";
-    if (!state.appUser) return "loading"; // session exists, profile still loading
+    if (!state.appUser) return "error"; // session exists, profile still loading
     if (!state.appUser.role) return "needs-role";
     if (!state.appUser.onboarding_completed) return "needs-onboarding";
     return "ready";

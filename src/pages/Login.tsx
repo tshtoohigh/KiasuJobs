@@ -1,35 +1,42 @@
 import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ArrowRight, ShieldCheck } from "lucide-react";
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import { PublicHeader } from "./WebsiteHome";
 
 import { Button, ErrorNotice, Field } from "@/components/ui";
-import { describeSupabaseError } from "@/lib/supabase";
+import { describeSupabaseError, isGoogleEnabled, supabase } from "@/lib/supabase";
 import { useAuth } from "@/stores/useAuth";
 import type { UserRole } from "@/lib/types";
 
 import { RoleChoice } from "./RoleSelect";
 
 /** Combined sign-in / sign-up screen. */
-export function Login() {
+export function Login({ initialMode = "signin", adminOnly = false }: { initialMode?: "signin" | "signup"; adminOnly?: boolean }) {
+  const [params] = useSearchParams();
   const signInWithEmail = useAuth((state) => state.signInWithEmail);
   const signUpWithEmail = useAuth((state) => state.signUpWithEmail);
   const signInWithGoogle = useAuth((state) => state.signInWithGoogle);
 
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup">(adminOnly ? "signin" : initialMode);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<UserRole>("seeker");
+  const [role, setRole] = useState<UserRole>(params.get("role") === "employer" ? "employer" : "seeker");
 
   const [busy, setBusy] = useState<"email" | "google" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [resetSent, setResetSent] = useState(false);
   const [confirmSent, setConfirmSent] = useState(false);
 
   const submit = async () => {
+    if (busy) return;
     setError(null);
 
     if (mode === "signup") {
       if (!fullName.trim()) return setError("What should we call you?");
-      if (password.length < 6)
-        return setError("Passwords need at least 6 characters.");
+      if (password.length < 10)
+        return setError("Passwords need at least 10 characters.");
     }
     if (!email.trim() || !password)
       return setError("Enter your email and password.");
@@ -55,6 +62,21 @@ export function Login() {
     }
   };
 
+  const resetPassword = async () => {
+    setError(null);
+    if (!email.trim()) return setError("Enter your email first.");
+    setBusy("email");
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: window.location.origin + "/reset-password",
+      });
+      if (error) throw error;
+      setResetSent(true);
+    } catch {
+      setError("Unable to request a reset right now. Try again later.");
+    } finally { setBusy(null); }
+  };
+
   const google = async () => {
     setError(null);
     setBusy("google");
@@ -74,10 +96,6 @@ export function Login() {
           We sent a confirmation link to {email.trim()}. Tap it, then come back
           and sign in.
         </p>
-        <p className="rounded-xl bg-surface p-3 text-xs leading-relaxed text-muted-dark">
-          You can turn confirmations off in Supabase under Authentication →
-          Providers → Email, which is handy while developing.
-        </p>
         <Button
           variant="secondary"
           onClick={() => {
@@ -92,15 +110,12 @@ export function Login() {
   }
 
   return (
-    <div className="mx-auto flex h-full max-w-md flex-col justify-center overflow-y-auto p-6">
-      <div className="mb-8">
-        <h1 className="text-4xl font-extrabold tracking-tight text-accent">
-          KiasuJobs
-        </h1>
-        <p className="mt-2 text-lg leading-snug text-muted">
-          Swipe right to apply. That's the whole application.
-        </p>
-      </div>
+    <div className="auth-layout">
+      <PublicHeader/>
+      <main className="auth-body">
+        <section className="auth-story"><span className="site-kicker"><ShieldCheck size={16}/> {adminOnly ? "KiasuJobs administration" : "Student-first job discovery"}</span><h2>{adminOnly ? "Manage the jobs students see." : "Good opportunities start here."}</h2><p>{adminOnly ? "Review incoming listings, approve suitable vacancies and close outdated postings." : "Find your next internship, part-time role or first job. Save listings and decide when you're ready to apply."}</p><Link to={adminOnly ? "/" : "/preview"} className="mt-6 inline-flex items-center gap-2 text-accent font-semibold">{adminOnly ? "Back to KiasuJobs" : "Explore the demo"} <ArrowRight size={17}/></Link></section>
+        <section className="auth-form">
+          <div className="mb-6"><h1>{adminOnly ? "Admin login" : mode === "signup" ? "Create your account" : "Welcome back"}</h1><p className="mt-2 text-sm text-muted">{adminOnly ? "Sign in with an account that has administrator permission." : mode === "signup" ? "Choose how you want to use KiasuJobs." : "Sign in to your KiasuJobs account."}</p></div>
 
       {error ? <ErrorNotice message={error} /> : null}
 
@@ -112,7 +127,7 @@ export function Login() {
           <div className="mb-5 flex flex-col gap-3">
             <RoleChoice
               title="I'm job hunting"
-              description="Swipe through roles and apply in one gesture."
+              description="Discover roles and choose when to apply."
               selected={role === "seeker"}
               onClick={() => setRole("seeker")}
             />
@@ -155,15 +170,19 @@ export function Login() {
         autoComplete={mode === "signup" ? "new-password" : "current-password"}
       />
 
+      {mode === "signup" && <p className="mb-4 text-xs leading-relaxed text-muted">Review our <Link to="/privacy" className="text-accent underline">privacy information</Link> and <Link to="/safety" className="text-accent underline">job safety guidelines</Link> before creating an account.</p>}
       <Button
         onClick={() => void submit()}
         loading={busy === "email"}
         disabled={busy !== null}
         full
       >
-        {mode === "signup" ? "Create account" : "Sign in"}
+        {adminOnly ? "Sign in as admin" : mode === "signup" ? "Create account" : "Sign in"}
       </Button>
 
+      {mode === "signin" ? <button type="button" className="mt-3 text-sm text-accent" disabled={busy !== null} onClick={() => void resetPassword()}>Forgot password?</button> : null}
+      {resetSent ? <p className="mt-2 text-sm text-muted" role="status">If an account matches that email, check your inbox for a reset link.</p> : null}
+      {!adminOnly && isGoogleEnabled ? <>
       <div className="my-5 flex items-center gap-3">
         <span className="h-px flex-1 bg-border" />
         <span className="text-xs text-muted-dark">or</span>
@@ -181,7 +200,9 @@ export function Login() {
         Continue with Google
       </Button>
 
-      <p className="mt-6 text-center text-sm text-muted">
+      </> : null}
+
+      {adminOnly ? <p className="mt-6 text-center text-sm text-muted">Looking for a job? <Link to="/signin" className="font-bold text-accent hover:underline">Regular sign in</Link></p> : <p className="mt-6 text-center text-sm text-muted">
         {mode === "signup" ? "Already have an account? " : "New here? "}
         <button
           type="button"
@@ -193,13 +214,10 @@ export function Login() {
         >
           {mode === "signup" ? "Sign in" : "Create one"}
         </button>
-      </p>
-
-      <p className="mt-8 text-center text-xs leading-relaxed text-muted-dark">
-        Demo accounts (password: password123)
-        <br />
-        seeker@kiasujobs.test · hiring@kopitech.test
-      </p>
+      </p>}
+        </section>
+      </main>
+      <SiteFooter />
     </div>
   );
 }

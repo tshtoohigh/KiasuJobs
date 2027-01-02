@@ -1,10 +1,8 @@
 # KiasuJobs
 
-Swipe-to-apply job hunting. One job per card — swipe right and your saved resume goes to the
-employer, swipe left and you never see that role again.
+Swipe-based job discovery. One job per card — swipe right to save an external listing or confirm a direct application. Swipe left to skip.
 
-Built the same way as RS Finance: a **Vite + React web app** that runs in your browser, wrapped with
-**Capacitor** when you want an Android APK.
+KiasuJobs is a **website-first React + Vite platform** for student job discovery in Singapore. The responsive browser experience is the primary beta release; a native Android app can be developed later using the existing Capacitor wrapper.
 
 ```
 src/          the app
@@ -14,31 +12,136 @@ landing/      optional Next.js marketing page (separate, self-contained)
 
 ---
 
-## Run it
+## Run the web app locally (localhost)
+
+This runs the redesigned KiasuJobs website (not the separate legacy marketing project or Android APK).
+
+**Try it without Supabase:** start the frontend, open `http://localhost:5173`, then choose **Explore the demo** (or visit `/preview`). The demo uses clearly fictional roles and session-only saves; no account, résumé or applications are submitted. For real sign-in and job listings, configure the development database below.
+
+### 1. Prerequisites
+
+Install Git and Node.js 22 (with npm). Check them in VS Code's terminal:
 
 ```bash
-npm install
+git --version
+node --version
+npm --version
+```
+
+### 2. Download the project
+
+If you do not already have the repository on your computer:
+
+```bash
+git clone --branch phase1-foundation https://github.com/tshtoohigh/KiasuJobs.git
+cd KiasuJobs
+```
+
+If you already cloned it, open the repository folder in VS Code, then run:
+
+```bash
+git switch phase1-foundation
+git pull --ff-only origin phase1-foundation
+```
+
+The Phase 1 branch is currently the working beta branch; it is not yet merged into the default branch.
+
+### 3. Install dependencies
+
+From the repository root (the folder containing `package.json`):
+
+```bash
+npm ci
+```
+
+### 4. Configure the database
+
+Create a file named `.env.local` in the repository root by copying `.env.example`.
+
+Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+macOS / Linux:
+
+```bash
+cp .env.example .env.local
+```
+
+Set the following values in `.env.local` using your own development Supabase project settings:
+
+```dotenv
+VITE_SUPABASE_URL=https://YOUR-PROJECT-REF.supabase.co
+VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY
+VITE_GOOGLE_AUTH=false
+```
+
+Follow [Connect Supabase](#connect-supabase-one-time-setup) below to initialize the database and apply the migrations in order. Do not use a production database or administrative key for local testing. Keep `.env.local` out of Git.
+
+You can start the frontend without these values to use the homepage and interactive demo. Live login, actual job discovery and applications require a configured database.
+
+### 5. Start the web app
+
+```bash
 npm run dev
 ```
 
-Open **http://localhost:5173**
+Open **[http://localhost:5173](http://localhost:5173)** in Chrome, Edge or another browser. If port 5173 is busy, Vite may print a different URL in the terminal; use that URL instead.
 
-You'll see a setup screen until you connect a database. That's the next step.
+Keep the terminal running while you use the app. Changes to the React source will normally refresh the page automatically. Stop the server with `Ctrl+C`.
 
-## Connect Supabase (one time, ~2 minutes)
+### 6. Preview the production build (optional)
+
+```bash
+npm run build
+npm run preview
+```
+
+Open the local URL shown in the terminal (normally [http://localhost:4173](http://localhost:4173)). This is a local preview, not a public deployment.
+
+### Troubleshooting
+
+| Problem | What to check |
+| --- | --- |
+| `npm` is not recognized | Install Node.js and reopen the terminal. |
+| `package.json` not found | Run commands from the KiasuJobs repository root, not the `landing/` folder. |
+| Live accounts not connected | Check `.env.local` and restart the dev server; the demo still works. |
+| Cannot sign in or load jobs | Confirm database migrations, correct public keys, network access and email confirmation. |
+| Browser cannot connect | Keep Vite running and use the Local URL printed in the terminal. |
+
+For phone testing, see [Testing on your phone over Wi-Fi](#testing-on-your-phone-over-wi-fi).
+
+## Singapore job catalogue — Phase 3\n\nThe public `/jobs` route provides Singapore-first job search alongside the personalized swipe deck. Apply `supabase/upgrade-v10-singapore-catalogue.sql` after v9. Administrators can add original employer links as drafts and approve eligible listings. See [Singapore candidate shortlist and sourcing instructions](docs/singapore-job-candidates.md). No real jobs are added by the migration itself.\n\n## Public beta launch — Phase 3
+
+Follow [the public beta launch checklist](docs/public-beta-launch.md) for the hosted demo, support setup, real-account release gates and rollback plan. Production builds default to demo. To intentionally enable live authentication after the gates pass, configure `VITE_RELEASE_MODE=live`, `VITE_PUBLIC_BETA_READY=true`, a monitored public `VITE_SUPPORT_EMAIL`, and the correct public Supabase values. Do not use secrets in frontend variables.
+
+## Website beta and testers
+
+- Desktop and mobile use the same responsive website.
+- Demo mode is for usability feedback, not real job applications.
+- To let other people test from their own devices, deploy the repository root to a web host such as Vercel (the build command is `npm run build`, output directory `dist`). Localhost only works on your computer.
+- Configure the approved staging Supabase project, authentication redirect URLs, privacy and account handling, and student-appropriate listing moderation before enabling real accounts. Do not share secret keys or use demo credentials in production.
+- Browser regression tests: `npx playwright install chromium`, then `npm run test:web` (runs the built website in desktop and mobile Chromium).
+
+See [website beta development log](docs/website-beta.md) for the redesign and changed files.
+
+## Connect Supabase (one-time setup)
 
 1. Create a free project at [supabase.com/dashboard](https://supabase.com/dashboard).
 2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql`, click **Run**.
 3. New query → paste `supabase/upgrade-v2.sql` → **Run**. This adds real-job ingestion support,
    the resume AI fields, and match scoring.
-4. New query → paste `supabase/seed.sql` → **Run**. Creates 3 demo employers, 12 live jobs and a
-   test seeker, so the deck isn't empty.
-5. Go to **Settings → API** and copy:
+4. New query → paste `supabase/upgrade-v3-applications.sql` → **Run** after backing up and testing on staging. Separates private saves from internal applications.
+5. Apply `supabase/upgrade-v4-resume-privacy.sql` then `supabase/upgrade-v5-beta-auth.sql`, then `supabase/upgrade-v6-import-review.sql` and `supabase/upgrade-v7-import-readiness.sql`, then `supabase/upgrade-v8-jobicy-status.sql` and `supabase/upgrade-v9-admin-moderation.sql`, then `supabase/upgrade-v10-singapore-catalogue.sql`.
+6. For disposable local/staging databases only, run `supabase/seed.sql`. Never use the shared demo passwords in production.
+7. Go to **Settings → API** and copy:
    - **Project URL**
    - **anon public** key
-6. Paste both into the top of `src/lib/supabase.ts`, replacing the placeholders.
+8. Copy `.env.example` to `.env.local`, set the public URL and anon key, then restart Vite.
 
-Save the file. Vite hot-reloads and the setup screen disappears.
+Never seed production. For web hosting set the same public variables in the hosting dashboard.
 
 > The anon key belongs in client code — every table is protected by Row Level Security, so it grants
 > no access to anyone else's data on its own. Never paste the `service_role` key.
@@ -59,69 +162,39 @@ Demo accounts from `seed.sql` — password `password123` for all of them:
 
 Or create your own account — the sign-up form asks which role you want.
 
-> Supabase turns email confirmation **on** by default. For a smoother dev loop, switch it off under
-> **Authentication → Providers → Email**, or click the link in the email it sends.
+> Keep email confirmation enabled for public beta and production. For real sign-ups, check the confirmation email before signing in. Demo accounts are for disposable development databases only.
 
 ---
 
-## Real job openings
+## External jobs and applications
 
-Jobs come from two places: **employers posting inside the app**, and **an ingestion function
-pulling live listings from public job APIs**.
+The discovery deck shows a single active card. Drag deliberately left to skip or right to save an external job (or confirm an internal application). Buttons are locked during the transition and server response.
 
-| Source    | Key needed  | What it gives you            |
-| --------- | ----------- | ---------------------------- |
-| Remotive  | none        | Remote tech roles            |
-| Arbeitnow | none        | Global, incl. visa-sponsored |
-| Jobicy    | none        | Remote, region-filtered      |
-| Adzuna    | free signup | **Real Singapore listings**  |
+Approved external listings have an **Apply on [provider]** link that opens the source's original listing without submitting an application. Imported listings are private drafts until reviewed. See [the job aggregation plan](docs/job-aggregation.md) for provider terms, approval and rollout.
 
-Deploy it and schedule it — full steps in **[supabase/DEPLOY.md](./supabase/DEPLOY.md)**:
+## Real job openings (Phase 2.2)
 
-```bash
-supabase functions deploy ingest-jobs --no-verify-jwt
-supabase secrets set INGEST_SECRET=$(openssl rand -hex 24)
-```
+**[First live import — Windows and Supabase copy/paste guide](docs/phase-2.2-live-jobs.md)**
 
-Then run `supabase/cron.sql` (after putting your secret in it) and new jobs land every 6 hours with
-nothing for you to do.
+KiasuJobs supports both employer-created listings and approved provider imports. The first enabled provider for staging is Jobicy (remote roles with Singapore, APAC or anywhere eligibility). Its public API requires source attribution and the original Jobicy listing link. No API key is needed. Actual availability varies; local on-site student jobs require direct employers or licensed local feed partners.
 
-> **Why not LinkedIn or Indeed?** Both forbid scraping in their terms, actively block it, and
-> Indeed shut down its public API. A scraper would break within days and expose you to legal risk.
-> The four sources above publish APIs meant for exactly this.
+Imports are disabled by default. After the v6–v8 database migrations, deploy the importer, set the server-only source allowlist and secret, and preview before writing. Imported jobs are drafts until a trusted operator reviews the original posting and publishes selected suitable roles. A right swipe saves an external listing; it does not submit an application or resume. Keep the original source link and review active listings regularly.
 
-Ingested jobs have no employer account, so they behave slightly differently: the card is labelled
-**via Remotive** (etc.), and swiping right saves it to your tracker plus surfaces the original link,
-because there's no in-app employer to receive an application. The details modal's primary action is
-**Apply on site**. Listings unseen for 45 days close automatically.
+Do not enable Remotive, Arbeitnow, Adzuna or any other source before validating their redistribution, eligibility, attribution and sign-in conditions. Jobicy status checks are available on demand: confirmed closed listings are closed, unknown listings are hidden as drafts, and active ones are never auto-published. No global stale cleanup is enabled. Phase 3.7 adds optional signed automatic Jobicy sync and a disabled, employer-authorised SmartRecruiters adapter. See the [automatic feeds guide](docs/phase-3.7-automatic-feeds.md) for exact setup, preview and monitoring.
 
-## Resume AI
+## Administrator dashboard
 
-Upload a resume and the app reads it to rank your deck.
+Use **Admin login** in the shared website footer, or go directly to `/admin/login`. Sign in with an existing approved account to open the protected moderation dashboard at `/admin`. If already signed in, the session is reused; an ordinary account is denied access. This requires v9 and administrator membership to be configured once. Review drafts, approve individual suitable jobs, reject or close listings with a reason, and search the queue. See [admin setup and access instructions](docs/admin-dashboard.md). Admin privileges are never assigned through public signup. 
 
-1. PDF text is extracted **in the browser** with pdf.js — the file itself never goes to the AI
-2. That text goes to the `parse-resume` Edge Function, which extracts skills, titles and keywords
-3. Keywords are stored on your profile, and `get_job_feed` ranks jobs by how many they hit
+## Private resume matching
 
-Cards then show a **84% match** badge and the specific terms that matched, so the ranking is
-explainable rather than a black box.
+PDFs are optional and stored in a private storage bucket. The browser extracts text and matches a fixed skill dictionary locally; only matching terms are stored, never raw text. Employers see the exact submitted PDF version after a confirmed in-app application. Removing a future attachment does not erase previously submitted files. The legacy parse-resume endpoint is retired; deploy its replacement to disable third-party traffic.
 
-**It works with no AI key.** Without `OPENROUTER_API_KEY` the function falls back to dictionary
-matching over ~200 skills — less nuanced, but free, instant, and enough to rank a feed. Add an
-[OpenRouter](https://openrouter.ai) key (free models available, same provider RS Finance uses) for
-better extraction:
-
-```bash
-supabase functions deploy parse-resume
-supabase secrets set OPENROUTER_API_KEY=sk-or-v1-...
-```
-
-Scanned or image-only PDFs can't be read — the UI detects that and offers a paste-the-text box
-instead of failing silently.
+Scanned PDFs can use optional local text matching. See [deployment guide](supabase/DEPLOY.md) for beta privacy and retention requirements.
 
 ## Google sign-in
 
-The code is already wired up (PKCE flow). You just need to enable the provider — see
+The code is wired up (PKCE flow). Set `VITE_GOOGLE_AUTH=true` only after configuring Google. You just need to enable the provider — see
 **[supabase/DEPLOY.md → Google sign-in](./supabase/DEPLOY.md#google-sign-in)** for the exact
 redirect URI and dashboard steps.
 
@@ -159,7 +232,7 @@ a `setState` per `pointermove` would re-render the card ~60 times a second and v
 finger. The APPLY/SKIP stamps fade in via CSS custom properties (`--apply-op`, `--skip-op`) written
 by the same code, for the same reason.
 
-Keyboard works too: **←** skips, **→** applies.
+Keyboard works too: **←** skips, **→** saves an external job or asks for confirmation before an internal application.
 
 **Pre-fetching** — `src/stores/useJobQueue.ts`
 
@@ -169,12 +242,13 @@ screen. Only the very first load shows a spinner.
 
 **Optimistic apply** — `commitSwipe` in the same file
 
-The card is removed and "Applied to …" shows immediately; the write happens afterwards. If it fails,
-the card returns to the **front** of the queue so you see what didn't send. An "already applied"
-error is treated as success, since the end state the user wanted is the end state on the server.
+The card animates out immediately, but success is shown only after the server confirms its write.
+If it fails, the card returns to the front of the queue for retry. Pending decisions are serialized,
+and stale callbacks are checked against the account, deck generation and job ID.
 
-`apply_to_job` writes the application and the swipe record in one statement, so a dropped connection
-can't leave a skipped card with no application behind it. It's idempotent per `(job, seeker)`.
+`apply_to_job` and `save_external_job` write their own distinct record and swipe atomically.
+Retries preserve the original submission or bookmark. Closed listings stay in the relevant
+user's history. A direct application requires explicit confirmation.
 
 ---
 
@@ -255,3 +329,29 @@ Deploy to Vercel with root directory `landing`, and set `NEXT_PUBLIC_SITE_URL` t
 `vite.config.ts` sets `server.host = true`, so the dev server is reachable on your network. Run
 `npm run dev` and use the **Network** URL it prints (e.g. `http://192.168.1.20:5173`) on your phone.
 Both devices need to be on the same Wi-Fi.
+
+### Phase 3.8 — job freshness and opt-in employer feeds
+
+See [setup and verification](docs/phase-3.8-job-freshness.md) for v11, stale listing protection, the hourly sweep and the disabled Lever/Greenhouse adapters. Existing external jobs require a recorded human review; direct employer jobs keep the existing workflow.
+
+## Phase 3.9 — public beta readiness
+
+The homepage is search-first with a responsive light theme, category shortcuts
+and a separate swipe experience. Admin tools include aggregate opt-in analytics,
+feedback/report handling and suggested vacancies for manual review. The deck
+can undo the most recent successful skip; this is not an application withdrawal.
+
+### Update and test locally (Windows PowerShell)
+
+```powershell
+cd C:\Users\santo\KiasuJobs
+git switch phase1-foundation
+git pull --ff-only origin phase1-foundation
+npm ci
+npm run dev
+```
+
+For a connected test, apply the v12 upgrade and retention script described in
+[Supabase deployment](supabase/DEPLOY.md). For testing a public demo without
+accounts, set `VITE_RELEASE_MODE=demo`. For a real beta, complete the
+[launch readiness checklist](docs/phase-3.9-readiness.md) before enabling live mode.
