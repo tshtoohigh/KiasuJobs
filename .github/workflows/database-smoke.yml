@@ -85,7 +85,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - run: node --experimental-strip-types --test supabase/tests/jobicy.test.mjs
+      - run: node --experimental-strip-types --test supabase/tests/*.test.mjs
       - run: npm run build
       - name: Install browser for website smoke tests
         run: npx playwright install --with-deps chromium

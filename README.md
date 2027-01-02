@@ -180,7 +180,7 @@ KiasuJobs supports both employer-created listings and approved provider imports.
 
 Imports are disabled by default. After the v6–v8 database migrations, deploy the importer, set the server-only source allowlist and secret, and preview before writing. Imported jobs are drafts until a trusted operator reviews the original posting and publishes selected suitable roles. A right swipe saves an external listing; it does not submit an application or resume. Keep the original source link and review active listings regularly.
 
-Do not enable Remotive, Arbeitnow, Adzuna or any other source before validating their redistribution, eligibility, attribution and sign-in conditions. Jobicy status checks are available on demand: confirmed closed listings are closed, unknown listings are hidden as drafts, and active ones are never auto-published. No global stale cleanup or automatic schedule is enabled. See the first-import guide for status preview and maintenance.
+Do not enable Remotive, Arbeitnow, Adzuna or any other source before validating their redistribution, eligibility, attribution and sign-in conditions. Jobicy status checks are available on demand: confirmed closed listings are closed, unknown listings are hidden as drafts, and active ones are never auto-published. No global stale cleanup is enabled. Phase 3.7 adds optional signed automatic Jobicy sync and a disabled, employer-authorised SmartRecruiters adapter. See the [automatic feeds guide](docs/phase-3.7-automatic-feeds.md) for exact setup, preview and monitoring.
 
 ## Administrator dashboard
 

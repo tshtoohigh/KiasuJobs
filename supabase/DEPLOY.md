@@ -72,7 +72,7 @@ full-time or contract roles with Singapore, APAC or worldwide eligibility. Attri
 and the original Jobicy URL are retained. No paid API key is required. Treat all
 imports as unverified drafts until a trusted operator checks location, availability,
 employer, and suitability for students. Do not enable other providers or cron until
-terms, moderation and expiry handling are validated. Jobicy status-check mode is manual and requires v8.
+terms, moderation and expiry handling are validated. Jobicy status checks require v8. Phase 3.7 offers an opt-in signed scheduler and disabled SmartRecruiters adapter; follow the [automatic feeds guide](../docs/phase-3.7-automatic-feeds.md) for setup, testing and limitations.
 
 The importer is disabled by default. Writes fail closed unless v6/v7 review protection
 is present. `--no-verify-jwt` is scoped to the ingest function only; the caller
@@ -123,6 +123,6 @@ that's intended, not a bug.
 
 - Supabase Edge Functions: 500,000 invocations/month free
 - OpenRouter: free tier models, rate-limited
-- Remotive / Arbeitnow / Jobicy: free, no key
-- Adzuna: free developer tier
+- Jobicy: public feed; review current terms before enabling.
+- Other providers: disabled pending permission and coverage.
 - `pg_cron`: included

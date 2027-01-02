@@ -22,12 +22,14 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { jobicyQueries, mapJobicy, singaporeEligibility, parseJobicyStatuses, type JobicyRaw } from "./jobicy.ts";
+import { approvedCompanies, fetchSmartRecruiters } from "./smartrecruiters.ts";
+import { verifyScheduled } from "./scheduled-auth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-ingest-secret",
+    "authorization, x-client-info, apikey, content-type, x-ingest-secret, x-ingest-timestamp, x-ingest-signature",
 };
 
 /** Per-source cap, so one run can't blow up the table or the function timeout. */
@@ -186,6 +188,7 @@ async function fetchJson(url: string, timeoutMs = 15000): Promise<unknown> {
   try {
     const response = await fetch(url, {
       signal: controller.signal,
+      redirect: url.startsWith("https://api.smartrecruiters.com/") ? "error" : "follow",
       headers: {
         Accept: "application/json",
         "User-Agent": "KiasuJobs/1.0 (job aggregator)",
@@ -396,20 +399,10 @@ serve(async (req: Request) => {
 
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
-  if (!authorise(req)) {
-    return json(
-      {
-        error:
-          "Unauthorised. Send x-ingest-secret (matching the INGEST_SECRET secret) " +
-          "or an Authorization: Bearer <service_role key> header.",
-      },
-      401,
-    );
-  }
-
   let input: { source?: string; dryRun?: boolean; action?: "import" | "check-status" } = {};
   try {
     const body = await req.text();
+    if (body.length > 8192) return json({error: "Request body too large"}, 413);
     if (body.trim()) {
       const parsed = JSON.parse(body);
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) ||
@@ -423,6 +416,13 @@ serve(async (req: Request) => {
   } catch {
     return json({ error: "Invalid JSON body" }, 400);
   }
+  if (!authorise(req) && !await verifyScheduled(
+    Deno.env.get("INGEST_SECRET") ?? "",
+    req.headers.get("x-ingest-timestamp") ?? "",
+    req.headers.get("x-ingest-signature") ?? "",
+    input,
+  )) return json({ error: "Unauthorised ingest request." }, 401);
+
   const statusCheck = input.action === "check-status";
   const dryRun = statusCheck ? input.dryRun !== false : input.dryRun === true;
 
@@ -446,6 +446,7 @@ serve(async (req: Request) => {
     { name: "remotive", run: fetchRemotive },
     { name: "arbeitnow", run: fetchArbeitnow },
     { name: "jobicy", run: fetchJobicy },
+    { name: "smartrecruiters", run: () => fetchSmartRecruiters(approvedCompanies(Deno.env.get("INGEST_SMARTRECRUITERS_COMPANIES") ?? ""), fetchJson) },
     {
       name: "adzuna",
       run: () => fetchAdzuna(Deno.env.get("ADZUNA_COUNTRY") ?? "sg"),
@@ -553,7 +554,7 @@ serve(async (req: Request) => {
       report[adapter.name] = {
         fetched: 0,
         written: 0,
-        error: err instanceof Error && /^(Jobicy returned an unexpected response|Adzuna credentials unavailable|Only Singapore is supported by this beta adapter|\d{3} )/.test(err.message) ? err.message.slice(0, 200) : "Provider request failed; check function logs and provider availability.",
+        error: err instanceof Error && /^(Jobicy returned an unexpected response|SmartRecruiters requires|SmartRecruiters returned an unexpected response|Duplicate employer identifiers|Adzuna credentials unavailable|Only Singapore is supported by this beta adapter|\d{3} )/.test(err.message) ? err.message.slice(0, 200) : "Provider request failed; check function logs and provider availability.",
       };
     }
   }
